@@ -1,15 +1,2188 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CDC OSO 3D Warehouse</title>
+  <base target="_top">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOCKQ — CDC OSO 3D Warehouse</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Nunito -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
   <style>
-    html, body { margin: 0; height: 100%; }
-    iframe { width: 100%; height: 100%; border: 0; }
+    * {
+      font-family: 'Nunito', Arial, sans-serif;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #eef1f0;
+      color: #293548;
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(214, 206, 190, 0.5);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(138, 148, 163, 0.55);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.8);
+    }
+    .glass-panel {
+      background: rgba(243, 238, 228, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(190, 180, 162, 0.75);
+      box-shadow: 0 10px 26px -8px rgba(41, 53, 72, 0.12);
+    }
+    .kpi-card {
+      background: linear-gradient(180deg, #f4efe6 0%, #ebe4d7 100%);
+      border: 1px solid #d7cebe;
+      box-shadow: 0 2px 5px rgba(41, 53, 72, 0.04);
+    }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(180, 110, 30, 0.3); }
+      70% { box-shadow: 0 0 0 8px rgba(180, 110, 30, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(180, 110, 30, 0); }
+    }
+    .pulse-amber {
+      animation: pulse-ring 2.2s infinite;
+    }
+    /* Tampilan bergaya papan operasional gudang */
+    :root { --ckb: #006766; --ink: #142a2b; --line: #d5dddc; --kuning: #f2b705; }
+    h1, h2, .angka, #live-clock, #player-nopol { font-family: 'Nunito', Arial, sans-serif; font-variant-numeric: tabular-nums; }
+    .glass-panel { background: #fff; border: 1px solid #c3cecc; border-top: 3px solid var(--ckb); }
+    .papan { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+    @media (min-width: 640px) { .papan { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1024px) { .papan { grid-template-columns: repeat(6, 1fr); } }
+    .kpi { display: flex; align-items: baseline; gap: 10px; padding: 8px 16px; background: #fff; text-align: left; color: var(--ink); }
+    button.kpi:hover { background: #eaf3f2; }
+    .kpi .angka { font-size: 30px; font-weight: 700; line-height: 1; }
+    .kpi .ket { font-size: 14px; font-weight: 500; color: #566b6c; }
+    .kpi.proses { background: #fff6d6; box-shadow: inset 0 -3px 0 var(--kuning); }
+    /* Kartu KPI berwarna dan sudut membulat */
+    h1, h2, .angka, #live-clock, #player-nopol { font-family: 'Nunito', Arial, sans-serif; }
+    .glass-panel { border-radius: 18px !important; border: 1px solid #d5e2e0; box-shadow: 0 10px 28px -14px rgba(0,60,58,.35); }
+    main button, main input, header button, .status-tab, #queue-list > button, #step-pills-container button { border-radius: 14px !important; }
+    .papan { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 10px 12px; background: #e6efee; border: 0; }
+    @media (min-width: 640px) { .papan { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1024px) { .papan { grid-template-columns: repeat(6, 1fr); } }
+    .kpi { --w: #006766; --m: #dcefed; position: relative; display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; padding: 10px 14px 14px; border: 1px solid color-mix(in srgb, var(--w) 24%, white); border-radius: 18px; background: linear-gradient(135deg, var(--m), #fff 75%); text-align: left; }
+    button.kpi:hover { background: var(--m); }
+    .kpi .ikon { grid-row: span 2; width: 44px; height: 44px; border-radius: 15px; background: var(--w); color: #fff; display: grid; place-items: center; }
+    .kpi .ikon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .kpi .angka { font-size: 28px; font-weight: 800; line-height: 1; color: var(--w); }
+    .kpi .ket { font-size: 13px; font-weight: 700; color: #4b6263; }
+    .kpi .bar { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 4px; border-radius: 9px; background: color-mix(in srgb, var(--w) 14%, white); overflow: hidden; }
+    .kpi .bar i { display: block; height: 100%; width: 0; background: var(--w); border-radius: 9px; transition: width .4s; }
+    .kpi.proses { box-shadow: 0 0 0 2px #f2b705; }
+    /* Kotak per gate: blok nomor gate, plat nomor, dan tahap */
+    #auto-board { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 15; display: flex; gap: 10px; overflow-x: auto; }
+    #auto-board.hidden { display: none; }
+    #auto-board .tiket { flex: 1 0 236px; max-width: 310px; display: grid; grid-template-columns: 62px 1fr; text-align: left; background: #fff; border: 2px solid #142a2b; border-radius: 6px !important; overflow: hidden; color: #142a2b; }
+    #auto-board button.tiket { cursor: pointer; }
+    #auto-board button.tiket:focus-visible, #auto-board button.tiket:hover { outline: 3px solid #f2b705; outline-offset: -5px; }
+    #auto-board .masuk { --arah: #1d5fd0; } #auto-board .keluar { --arah: #0f7a52; }
+    #auto-board .gate { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--arah); color: #fff; font-size: 13px; font-weight: 700; }
+    #auto-board .gate b { font-size: 38px; line-height: 1; font-weight: 800; }
+    #auto-board .isi { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 10px; min-width: 0; }
+    #auto-board .plat { background: #15191a; color: #fff; border: 2px solid #15191a; box-shadow: inset 0 0 0 1px #fff; border-radius: 4px; padding: 1px 10px; font-size: 16px; font-weight: 800; letter-spacing: .06em; }
+    #auto-board strong { font-size: 13px; }
+    #auto-board .cust { font-size: 12px; color: #566b6c; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #auto-board .kaki { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 2px dashed #142a2b; padding: 5px 10px; font-size: 12px; font-weight: 700; background: #f3f7f6; }
+    #auto-board .kaki i { display: inline-flex; gap: 3px; }
+    #auto-board u { display: block; width: 24px; height: 8px; background: #ccd8d7; text-decoration: none; }
+    #auto-board s { display: block; height: 100%; background: var(--arah); text-decoration: none; }
+    #auto-board .tiket.info { display: block; padding: 12px 14px; font-size: 13px; font-weight: 700; }
   </style>
 </head>
-<body>
-  <iframe src="https://script.google.com/macros/s/AKfycbxkOuZPItfVz3ju9lW7f9WRdpLl8RfeFxtgGZxLjjzocYHr0x7Eq443UdneVNywo0Oo/exec?page=virtualcdc" allowfullscreen></iframe>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none bg-[#eef1f0] text-slate-800">
+
+  <!-- ==================== TOP KPI BAR ==================== -->
+  <header class="w-full z-30 shrink-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[#006766]">
+      <div class="flex items-center gap-4">
+        <img src="data:image/png;base64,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" alt="CKB Integrated Logistics Services" class="h-9 w-auto">
+        <div class="border-l border-white/30 pl-4">
+          <h1 class="text-lg font-bold text-white leading-tight">CDC OSO, Denah Gudang 3D</h1>
+          <p class="text-xs text-white/80 leading-tight">Phase 2: 6 loading dock, zona lantai A sampai M, tersambung ke DOCKQ</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Scope Toggle -->
+        <div class="flex items-center bg-[#e6ebea] border border-[#c3cecc] rounded-[3px] p-0.5 text-[11px]">
+          <button id="scope-today" type="button" class="px-2.5 py-1 rounded-[3px] font-semibold bg-[#ffffff] text-blue-800 cursor-pointer transition">Hari Ini</button>
+          <button id="scope-all" type="button" class="px-2.5 py-1 rounded-[3px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition">Semua Data</button>
+        </div>
+
+        <!-- Sync Status Pill -->
+        <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] font-semibold bg-[#fdf4d8] text-amber-800 border border-amber-300/80">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-600 animate-pulse"></span>
+          <span id="sync-text">MEMUAT DATA...</span>
+        </span>
+
+        <!-- Manual Refresh -->
+        <button id="btn-refresh-data" type="button" title="Muat Ulang Data DOCKQ"
+          class="p-1.5 rounded-[3px] bg-[#ffffff] hover:bg-[#eef1f0] text-slate-700 border border-[#c3cecc] transition cursor-pointer">
+          <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <!-- Live Clock -->
+        <span id="live-clock" class="hidden sm:inline-block text-base font-bold text-slate-700 bg-[#ffffff] px-2.5 py-1 rounded-[3px] border border-[#c3cecc]">
+          --:--:--
+        </span>
+      </div>
+    </div>
+    <div class="papan">
+      <div class="kpi" style="--w:#006766;--m:#dcefed"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg></span><span id="kpi-total" class="angka">0</span><span class="ket">Total data</span><span class="bar"><i data-bar="total"></i></span></div>
+      <div class="kpi" style="--w:#1d5fd0;--m:#e1ecfd"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5l5 5 5-5M4 20h16"/></svg></span><span id="kpi-inbound" class="angka">0</span><span class="ket">Inbound</span><span class="bar"><i data-bar="inbound"></i></span></div>
+      <div class="kpi" style="--w:#0f8a5f;--m:#ddf3e9"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5l5-5 5 5M4 20h16"/></svg></span><span id="kpi-outbound" class="angka">0</span><span class="ket">Outbound</span><span class="bar"><i data-bar="outbound"></i></span></div>
+      <button id="btn-kpi-waiting" type="button" class="kpi cursor-pointer" style="--w:#6a48c9;--m:#ebe5fb"><span class="ikon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="kpi-waiting" class="angka">0</span><span class="ket">Menunggu</span><span class="bar"><i data-bar="waiting"></i></span></button>
+      <button id="btn-kpi-proses" type="button" class="kpi proses cursor-pointer" style="--w:#b86e00;--m:#fff0cc"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M3 16V9h6l3 7M17 4v14h4M7 9V5h3l2 4"/><circle cx="6" cy="18" r="2"/><circle cx="13" cy="18" r="2"/></svg></span><span id="kpi-proses" class="angka">0</span><span class="ket">Diproses, klik untuk lihat</span><span class="bar"><i data-bar="proses"></i></span></button>
+      <div class="kpi" style="--w:#2f7d32;--m:#e3f3df"><span class="ikon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span><span id="kpi-selesai" class="angka">0</span><span class="ket">Selesai</span><span class="bar"><i data-bar="selesai"></i></span></div>
+    </div>
+  </header>
+
+  <!-- ==================== FULL-WIDTH 3D VIEWPORT ==================== -->
+  <main class="relative flex-1 w-full overflow-hidden bg-[#eef1f0]">
+    <div id="canvas-container" class="w-full h-full"></div>
+
+    <!-- TOP-LEFT FLOATING HUD -->
+    <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 pointer-events-auto">
+      <button id="btn-drawer-toggle" type="button"
+        class="glass-panel hover:bg-[#f6f8f8] text-slate-800 text-xs font-semibold px-3 py-2 rounded-[3px] flex items-center gap-2 transition cursor-pointer">
+        <svg class="w-4 h-4 text-amber-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        <span>Antrean</span>
+        <span id="hud-active-count" class="px-1.5 py-0.5 text-[10px] rounded-[3px] bg-amber-200/70 text-amber-900 font-bold">0 Aktif</span>
+      </button>
+
+      <button id="btn-auto" type="button" class="glass-panel text-xs font-bold px-3 py-2 cursor-pointer text-slate-800"><span>Otomatis: ON</span></button>
+
+      <button id="btn-reset-cam" type="button"
+        class="glass-panel hover:bg-[#f6f8f8] text-slate-800 text-xs font-semibold px-3 py-2 rounded-[3px] flex items-center gap-1.5 transition cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-blue-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span>Reset Kamera</span>
+      </button>
+
+      <button id="btn-autorotate" type="button"
+        class="glass-panel hover:bg-[#f6f8f8] text-slate-700 text-xs font-semibold px-3 py-2 rounded-[3px] flex items-center gap-1.5 transition cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-indigo-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span id="autorotate-label">Auto-Rotate: OFF</span>
+      </button>
+    </div>
+
+    <!-- TOP-RIGHT LEGEND PILL -->
+    <div class="hidden lg:flex absolute top-3 right-3 z-20 glass-panel rounded-[3px] px-3 py-2 items-center gap-3 text-[11px] font-medium text-slate-700">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-600/80"></span>
+        <span>Inbound</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600/80"></span>
+        <span>Outbound</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-600/80"></span>
+        <span>Forklift</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-violet-600/80"></span>
+        <span>Auto-Assign</span>
+      </div>
+    </div>
+
+    <!-- LEFT FLOATING COLLAPSIBLE PANEL: ANTRIAN DOCKQ -->
+    <aside id="queue-drawer"
+      class="absolute top-16 left-3 bottom-4 w-[310px] sm:w-[345px] max-w-[calc(100vw-24px)] z-20 glass-panel rounded-[3px] flex flex-col transition-all duration-300 ease-out">
+      <div class="px-3.5 py-3 border-b border-[#d5dddc] flex items-center justify-between">
+        <div>
+          <h2 class="text-xs font-extrabold text-slate-800">Antrean DOCKQ</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">Klik antrean untuk zoom &amp; simulasi 3D</p>
+        </div>
+        <button id="btn-close-drawer" type="button" class="p-1.5 rounded-[3px] hover:bg-[#e6ebea] text-slate-500 hover:text-slate-800 transition cursor-pointer" title="Tutup Panel">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Status Tabs -->
+      <div class="px-3 pt-2.5 flex gap-1.5">
+        <button data-status="PROSES" class="status-tab flex-1 py-1.5 rounded-[3px] text-[11px] font-bold bg-[#fdf0c4] text-amber-900 border border-amber-400/70 cursor-pointer">
+          Proses (<span id="tab-cnt-proses">0</span>)
+        </button>
+        <button data-status="WAITING" class="status-tab flex-1 py-1.5 rounded-[3px] text-[11px] font-bold bg-[#eef1f0] text-slate-600 border border-[#d5dddc] hover:text-slate-900 cursor-pointer">
+          Menunggu (<span id="tab-cnt-waiting">0</span>)
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="px-3 pt-2 pb-1.5">
+        <input id="queue-search" type="text" placeholder="Cari Nopol, Customer, Origin/Area..."
+          class="w-full px-2.5 py-1.5 rounded-[3px] bg-[#f6f8f8] border border-[#c3cecc] text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-blue-600" />
+      </div>
+
+      <!-- Queue List -->
+      <div id="queue-list" class="flex-1 overflow-y-auto custom-scroll p-2.5 space-y-2"></div>
+    </aside>
+
+    <div id="auto-board" class="hidden"></div>
+
+    <!-- BOTTOM INTERACTIVE STEP BAR -->
+    <section id="step-player"
+      class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl z-30 glass-panel rounded-[3px] p-3 sm:p-3.5 border border-[#c3cecc]">
+      <!-- Top Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#d5dddc]">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="player-type-badge" class="px-2 py-0.5 rounded-[3px] text-[10px] font-extrabold">-</span>
+          <span id="player-nopol" class="text-xs sm:text-sm font-extrabold text-amber-800">-</span>
+          <span class="text-slate-300">|</span>
+          <span id="player-customer" class="text-xs font-bold text-slate-800">-</span>
+          <span class="text-slate-300 hidden sm:inline">|</span>
+          <span id="player-aktivitas" class="text-[11px] text-slate-600 hidden sm:inline">-</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play-pause" type="button"
+            class="px-2.5 py-1.5 rounded-[3px] bg-blue-700 hover:bg-blue-800 text-[#ffffff] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+            <svg id="icon-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <svg id="icon-play" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span id="play-pause-text">Pause</span>
+          </button>
+          <button id="btn-replay" type="button"
+            class="px-2.5 py-1.5 rounded-[3px] bg-[#ffffff] hover:bg-[#eef1f0] text-slate-700 text-xs font-semibold flex items-center gap-1 border border-[#c3cecc] transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Ulang</span>
+          </button>
+          <button id="btn-close-player" type="button"
+            class="p-1.5 rounded-[3px] bg-[#ffffff] hover:bg-rose-100/70 text-slate-600 hover:text-rose-700 border border-[#c3cecc] transition cursor-pointer" title="Tutup Simulasi">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Middle Row: 3 Step Pills -->
+      <div class="grid grid-cols-3 gap-2 my-2.5" id="step-pills-container"></div>
+
+      <!-- Bottom Row: Live Caption + Meta -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#f1f4f3] rounded-[3px] px-3 py-2 border border-[#d5dddc]">
+        <div class="flex items-start sm:items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-blue-700 shrink-0 mt-1 sm:mt-0"></span>
+          <p id="player-caption" class="text-xs sm:text-[13px] font-medium text-slate-800 leading-snug">-</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-700 shrink-0">
+          <span id="player-auto-badge" class="hidden px-2 py-0.5 rounded bg-violet-200/70 text-violet-900 border border-violet-300 font-bold">Area Umum / Auto-Assign</span>
+          <span id="player-meta-route" class="px-2 py-0.5 rounded bg-[#ffffff] border border-[#c3cecc] text-blue-800 font-semibold">-</span>
+          <span id="player-meta-checker" class="px-2 py-0.5 rounded bg-[#ffffff] border border-[#c3cecc] text-slate-700">-</span>
+          <span id="player-meta-cargo" class="px-2 py-0.5 rounded bg-[#ffffff] border border-[#c3cecc] text-amber-800 font-semibold">-</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== JAVASCRIPT: DOCKQ SYNC + THREE.JS ==================== -->
+  <script>
+    /*************************************************************************
+     * 1. GOOGLE APPS SCRIPT PROMISE WRAPPER & FALLBACK DEMO DATA
+     *************************************************************************/
+    // Tempel URL Web App Apps Script (berakhiran /exec) di antara tanda kutip
+    const API_URL = 'https://script.google.com/macros/s/AKfycby_3-BYjnKIhlbm5bVvXNBOcsoO7WvtAVKe4JQaZypcAICEY1t-VUJXr7r-CKml1BoI/exec';
+
+    function isGasEnvironment() {
+      return typeof google !== 'undefined' && google.script && google.script.run;
+    }
+
+    function gsRun(fnName, ...args) {
+      return new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)[fnName](...args);
+      });
+    }
+
+    function buildDemoBootstrap() {
+      const now = Date.now();
+      const minsAgo = m => new Date(now - m * 60000).toISOString();
+      return {
+        settings: { publicEnabled: true, refreshSpeed: 30 },
+        armada: [
+          { id: 'demo-1', jenis: 'Inbound', jenisAktivitas: 'Bongkar', customer: 'PT AMNT Sumbawa', nopol: 'L 9281 UX', supplier: 'AMNT', area: 'AMNT', jamDatang: minsAgo(38), jamMulaiProses: minsAgo(22), jamSelesai: null, checker: 'Budi Santoso', status: 'PROSES', keterangan: 'Sparepart tambang', jumlahKontainer: 1, jumlahKoli: 48, jenisKontainer: '40ft', jenisForklift: ['Andi - FL-02'] },
+          { id: 'demo-2', jenis: 'Inbound', jenisAktivitas: 'Bongkar', customer: 'PT Sandvik Mining', nopol: 'B 9412 KQA', supplier: 'SANDVIK', area: 'SANDVIK', jamDatang: minsAgo(45), jamMulaiProses: minsAgo(18), jamSelesai: null, checker: 'Sari Wulandari', status: 'PROSES', keterangan: 'Drill bit & komponen', jumlahKontainer: 1, jumlahKoli: 32, jenisKontainer: '20ft', jenisForklift: ['Rudi - FL-05'] },
+          { id: 'demo-3', jenis: 'Outbound', jenisAktivitas: 'Muat', customer: 'PT Vale Indonesia', nopol: 'DD 8830 NP', supplier: 'VALE', area: 'VALE', jamDatang: minsAgo(52), jamMulaiProses: minsAgo(15), jamSelesai: null, checker: 'Agus Prasetyo', status: 'PROSES', keterangan: 'Kargo pengiriman Sorowako', jumlahKontainer: 2, jumlahKoli: 65, jenisKontainer: '40ft', jenisForklift: ['Hendra - FL-01'] },
+          { id: 'demo-4', jenis: 'Outbound', jenisAktivitas: 'Muat', customer: 'CV Cytech Mandiri', nopol: 'DA 8104 T', supplier: 'CYTECH', area: 'CYTECH', jamDatang: minsAgo(29), jamMulaiProses: minsAgo(10), jamSelesai: null, checker: 'Dewi Lestari', status: 'PROSES', keterangan: 'Kargo reguler', jumlahKontainer: 1, jumlahKoli: 28, jenisKontainer: '20ft', jenisForklift: ['Dedi - FL-03'] },
+          { id: 'demo-5', jenis: 'Inbound', jenisAktivitas: 'Bongkar', customer: 'PT Sinar Abadi', nopol: 'W 8552 LM', supplier: 'PT Sinar Abadi', area: 'Dock Umum', jamDatang: minsAgo(19), jamMulaiProses: minsAgo(7), jamSelesai: null, checker: 'Budi Santoso', status: 'PROSES', keterangan: 'Origin belum ada di denah (Auto-Assign)', jumlahKontainer: 1, jumlahKoli: 40, jenisKontainer: '20ft', jenisForklift: ['Rudi - FL-05'] },
+          { id: 'demo-6', jenis: 'Inbound', jenisAktivitas: 'Bongkar', customer: 'PT Kaltim Prima Coal', nopol: 'KT 9044 CD', supplier: 'KPC', area: 'KPC', jamDatang: minsAgo(14), jamMulaiProses: null, jamSelesai: null, checker: 'Sari Wulandari', status: 'WAITING', keterangan: 'Antre bongkar', jumlahKontainer: 1, jumlahKoli: 22, jenisKontainer: '20ft', jenisForklift: [] },
+          { id: 'demo-7', jenis: 'Outbound', jenisAktivitas: 'Muat', customer: 'PT Freeport Timika', nopol: 'L 8120 AB', supplier: 'TIMIKA', area: 'TIMIKA', jamDatang: minsAgo(11), jamMulaiProses: null, jamSelesai: null, checker: 'Agus Prasetyo', status: 'WAITING', keterangan: 'Menunggu gate', jumlahKontainer: 1, jumlahKoli: 35, jenisKontainer: '40ft', jenisForklift: [] },
+          { id: 'demo-8', jenis: 'Inbound', jenisAktivitas: 'Bongkar', customer: 'PT Balikpapan Trans', nopol: 'KT 7711 ZZ', supplier: 'BALIKPAPAN', area: 'BALIKPAPAN', jamDatang: minsAgo(180), jamMulaiProses: minsAgo(150), jamSelesai: minsAgo(90), checker: 'Dewi Lestari', status: 'SELESAI', keterangan: '', jumlahKontainer: 1, jumlahKoli: 50, jenisKontainer: '40ft', jenisForklift: [] },
+          { id: 'demo-9', jenis: 'Outbound', jenisAktivitas: 'Muat', customer: 'PT Reman Nusantara', nopol: 'L 7099 XY', supplier: 'REMAN', area: 'REMAN', jamDatang: minsAgo(210), jamMulaiProses: minsAgo(185), jamSelesai: minsAgo(120), checker: 'Budi Santoso', status: 'SELESAI', keterangan: '', jumlahKontainer: 1, jumlahKoli: 18, jenisKontainer: '20ft', jenisForklift: [] }
+        ]
+      };
+    }
+
+    /*************************************************************************
+     * 2. DENAH 6 LOADING DOCK & 13 BARIS ZONA LANTAI (A–M) + SMART ROUTER
+     *************************************************************************/
+    const GATES = [
+      { name: 'GATE 1', dock: 'LOADING DOCK 1', z: -28, stagingX: -17.5, truckX: -32.5 },
+      { name: 'GATE 2', dock: 'LOADING DOCK 2', z: -12, stagingX: -17.5, truckX: -32.5 },
+      { name: 'GATE 3', dock: 'LOADING DOCK 3', z: 4,   stagingX: -17.5, truckX: -32.5 },
+      { name: 'GATE 4', dock: 'LOADING DOCK 4', z: 19,  stagingX: -17.5, truckX: -32.5 },
+      { name: 'GATE 5', dock: 'LOADING DOCK 5', z: 34,  stagingX: -17.5, truckX: -32.5 },
+      { name: 'GATE 6', dock: 'LOADING DOCK 6', z: 50,  stagingX: -17.5, truckX: -32.5 }
+    ];
+
+    // 13 Baris Zona (A–M) dalam 3 Layer (Kolom 1–12, 13–25, 26–36) — Floor-Stacked Cargo (Soft Matte Palette)
+    const ZONES = {
+      REMAN:       { row: 'A', label: 'REMAN',                           x: 14.5, z: -39.0, w: 43.2, d: 4.6, color: 0x9b72cf, aisleZ: -34.5, gateIdx: 0, empty: false },
+      KOSONG:      { row: 'B', label: 'KOSONG',                          x: 14.5, z: -30.0, w: 43.2, d: 4.6, color: 0x3b5998, aisleZ: -34.5, gateIdx: 0, empty: true  },
+      TIMIKA:      { row: 'C', label: 'TIMIKA',                          x: 14.5, z: -24.6, w: 43.2, d: 4.6, color: 0xdec04a, aisleZ: -19.5, gateIdx: 0, empty: false },
+
+      SUB_D:       { row: 'D', label: 'SUB/TPT/TPR/SBH',                 x: 0.0,  z: -14.5, w: 14.0, d: 4.6, color: 0xe6e0d4, aisleZ: -19.5, gateIdx: 1, empty: false },
+      BALIKPAPAN:  { row: 'D', label: 'BALIKPAPAN KALIMANTAN TIMUR',     x: 14.5, z: -14.5, w: 14.2, d: 4.6, color: 0xe6e0d4, aisleZ: -19.5, gateIdx: 1, empty: false },
+      NONGROUP_D:  { row: 'D', label: 'NONGROUP / PROJECT',              x: 29.0, z: -14.5, w: 14.0, d: 4.6, color: 0xd98045, aisleZ: -19.5, gateIdx: 1, empty: false },
+
+      SUB_E:       { row: 'E', label: 'SUB/TPT/TPR/SBH',                 x: 0.0,  z: -9.1,  w: 14.0, d: 4.6, color: 0xe6e0d4, aisleZ: -4.0,  gateIdx: 1, empty: false },
+      BANJARMASIN: { row: 'E', label: 'BANJARMASIN KALIMANTAN SELATAN',  x: 14.5, z: -9.1,  w: 14.2, d: 4.6, color: 0xe6e0d4, aisleZ: -4.0,  gateIdx: 1, empty: false },
+      NONGROUP_E:  { row: 'E', label: 'NONGROUP / PROJECT',              x: 29.0, z: -9.1,  w: 14.0, d: 4.6, color: 0xd98045, aisleZ: -4.0,  gateIdx: 1, empty: false },
+
+      JAKSUMPON:   { row: 'F', label: 'JAKSUMPON',                       x: 0.0,  z: 1.0,   w: 14.0, d: 4.6, color: 0xe6e0d4, aisleZ: -4.0,  gateIdx: 2, empty: false },
+      BHU_F:       { row: 'F', label: 'BHU',                             x: 14.5, z: 1.0,   w: 14.2, d: 4.6, color: 0xe5b38a, aisleZ: -4.0,  gateIdx: 2, empty: false },
+      CYTECH_F:    { row: 'F', label: 'CYTECH',                          x: 29.0, z: 1.0,   w: 14.0, d: 4.6, color: 0x6baed6, aisleZ: -4.0,  gateIdx: 2, empty: false },
+
+      SWK:         { row: 'G', label: 'SWK',                             x: 0.0,  z: 6.4,   w: 14.0, d: 4.6, color: 0xe6e0d4, aisleZ: 11.5,  gateIdx: 2, empty: false },
+      BHU_G:       { row: 'G', label: 'BHU',                             x: 14.5, z: 6.4,   w: 14.2, d: 4.6, color: 0xe5b38a, aisleZ: 11.5,  gateIdx: 2, empty: false },
+      CYTECH_G:    { row: 'G', label: 'CYTECH',                          x: 29.0, z: 6.4,   w: 14.0, d: 4.6, color: 0x6baed6, aisleZ: 11.5,  gateIdx: 2, empty: false },
+
+      EAST_INDO_H: { row: 'H', label: 'EAST INDONESIA',                  x: 7.25, z: 16.5,  w: 28.6, d: 4.6, color: 0x6baed6, aisleZ: 11.5,  gateIdx: 3, empty: false },
+      SANDVIK_H:   { row: 'H', label: 'SANDVIK',                         x: 29.0, z: 16.5,  w: 14.0, d: 4.6, color: 0xdba038, aisleZ: 11.5,  gateIdx: 3, empty: false },
+
+      EAST_INDO_I: { row: 'I', label: 'EAST INDONESIA',                  x: 7.25, z: 21.9,  w: 28.6, d: 4.6, color: 0x6baed6, aisleZ: 27.0,  gateIdx: 3, empty: false },
+      SANDVIK_I:   { row: 'I', label: 'SANDVIK',                         x: 29.0, z: 21.9,  w: 14.0, d: 4.6, color: 0xdba038, aisleZ: 27.0,  gateIdx: 3, empty: false },
+
+      AMNT_J:      { row: 'J', label: 'AMNT',                            x: 7.25, z: 32.0,  w: 28.6, d: 4.6, color: 0xd65f5f, aisleZ: 27.0,  gateIdx: 4, empty: false },
+      KPC:         { row: 'J', label: 'KPC',                             x: 29.0, z: 32.0,  w: 14.0, d: 4.6, color: 0xd98ab3, aisleZ: 27.0,  gateIdx: 4, empty: false },
+
+      AMNT_K:      { row: 'K', label: 'AMNT',                            x: 14.5, z: 37.4,  w: 43.2, d: 4.6, color: 0xd65f5f, aisleZ: 42.5,  gateIdx: 4, empty: false },
+
+      VALE_L:      { row: 'L', label: 'VALE',                            x: 14.5, z: 47.5,  w: 43.2, d: 4.6, color: 0x489c68, aisleZ: 42.5,  gateIdx: 5, empty: false },
+      VALE_M:      { row: 'M', label: 'VALE',                            x: 14.5, z: 52.9,  w: 43.2, d: 4.6, color: 0x489c68, aisleZ: 57.5,  gateIdx: 5, empty: false }
+    };
+
+    const AUTO_ASSIGN_POOL = ['NONGROUP_D', 'NONGROUP_E', 'SUB_D', 'EAST_INDO_H', 'TIMIKA', 'BALIKPAPAN'];
+
+    function hashString(str) {
+      let h = 0;
+      for (let i = 0; i < str.length; i++) {
+        h = ((h << 5) - h) + str.charCodeAt(i);
+      }
+      return Math.abs(h);
+    }
+
+    function resolveRecordZone(rec) {
+      const hay = [rec.area, rec.customer, rec.supplier, rec.keterangan].join(' ').toLowerCase();
+      const rules = [
+        { keys: ['reman'], zoneKey: 'REMAN' },
+        { keys: ['kosong'], zoneKey: 'KOSONG' },
+        { keys: ['timika', 'freeport'], zoneKey: 'TIMIKA' },
+        { keys: ['balikpapan', 'kaltim'], zoneKey: 'BALIKPAPAN' },
+        { keys: ['banjarmasin', 'kalsel'], zoneKey: 'BANJARMASIN' },
+        { keys: ['nongroup', 'non group', 'project'], zoneKey: 'NONGROUP_D' },
+        { keys: ['sub/tpt', 'sub tpt', 'tpt', 'tpr', 'sbh'], zoneKey: 'SUB_D' },
+        { keys: ['jaksumpon', 'jaksumron'], zoneKey: 'JAKSUMPON' },
+        { keys: ['swk'], zoneKey: 'SWK' },
+        { keys: ['bhu', 'bhji'], zoneKey: 'BHU_F' },
+        { keys: ['cytech'], zoneKey: 'CYTECH_F' },
+        { keys: ['east indonesia', 'east indo'], zoneKey: 'EAST_INDO_H' },
+        { keys: ['sandvik'], zoneKey: 'SANDVIK_H' },
+        { keys: ['kpc', 'kaltim prima coal'], zoneKey: 'KPC' },
+        { keys: ['amnt', 'amman'], zoneKey: 'AMNT_J' },
+        { keys: ['vale'], zoneKey: 'VALE_L' }
+      ];
+
+      for (const r of rules) {
+        if (r.keys.some(k => hay.includes(k))) {
+          const z = ZONES[r.zoneKey];
+          return { zoneKey: r.zoneKey, gateIndex: z.gateIdx, autoAssigned: false };
+        }
+      }
+
+      const idx = hashString(String(rec.id || rec.nopol || rec.customer || '0')) % AUTO_ASSIGN_POOL.length;
+      const fallbackKey = AUTO_ASSIGN_POOL[idx];
+      const z = ZONES[fallbackKey];
+      return { zoneKey: fallbackKey, gateIndex: z.gateIdx, autoAssigned: true };
+    }
+
+    /*************************************************************************
+     * 3. APPLICATION STATE
+     *************************************************************************/
+    let armadaData = [];
+    let appSettings = { refreshSpeed: 30 };
+    let kpiScope = 'TODAY'; // 'TODAY' | 'ALL'
+    let activeStatusTab = 'PROSES'; // 'PROSES' | 'WAITING'
+    let searchQuery = '';
+    let refreshTimer = null;
+
+    // Three.js & Simulation State
+    let scene, camera, renderer, controls;
+    const clock = new THREE.Clock();
+    const OVERVIEW_CAM_POS = new THREE.Vector3(-70, 66, 76);
+    const OVERVIEW_TARGET  = new THREE.Vector3(-4, 0, 17);
+    let desiredCamPos = OVERVIEW_CAM_POS.clone();
+    let desiredTarget = OVERVIEW_TARGET.clone();
+    let isCameraLerping = false;
+    let userDragging = false;
+
+    // 3D Dynamic Entities
+    const trucks = [];
+    let forkliftGroup, forkliftForks, forkliftBeacon, forkliftCargo;
+    let activeCargoPallet;
+    let workerBM1, workerBM2, workerChecker;
+    let scanRingMesh, targetSlotHighlight, pathLineGroup;
+
+    // Active Simulation Record
+    let selectedRecord = null;
+    let currentStepIndex = 0; // 0, 1, 2
+    let stepProgress = 0;     // 0.0 to 1.0
+    let isPlaying = false;
+    const STEP_DURATIONS = [4.5, 4.0, 7.5];
+
+    /*************************************************************************
+     * 4. UTILITY HELPERS
+     *************************************************************************/
+    function esc(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function localDateKey(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function todayKey() {
+      return localDateKey(new Date().toISOString());
+    }
+
+    function durationSince(iso) {
+      if (!iso) return '-';
+      const start = new Date(iso).getTime();
+      if (isNaN(start)) return '-';
+      let sec = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      const h = Math.floor(sec / 3600); sec -= h * 3600;
+      const m = Math.floor(sec / 60); sec -= m * 60;
+      return (h > 0 ? `${String(h).padStart(2, '0')}:` : '') + `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function buildStepsForRecord(rec) {
+      const isInbound = String(rec.jenis || '').toLowerCase() === 'inbound';
+      const routeInfo = resolveRecordZone(rec);
+      const gateName = GATES[routeInfo.gateIndex].name;
+      const zoneLabel = ZONES[routeInfo.zoneKey].label;
+      const nopolTxt = rec.nopol || rec.customer || 'Armada';
+      const koliTxt = (rec.jumlahKoli !== '' && rec.jumlahKoli != null) ? `${rec.jumlahKoli} koli` : 'kargo';
+      const fkTxt = (rec.jenisForklift && rec.jenisForklift.length) ? ` (${rec.jenisForklift.join(', ')})` : '';
+      const autoNote = routeInfo.autoAssigned ? ' [Auto-Assign]' : '';
+
+      if (isInbound) {
+        return [
+          { title: '1. Bongkar Muat', desc: `Truk ${nopolTxt} bersandar di ${gateName}. Forklift menurunkan palet, tenaga BM memindahkan kardus kecil ke staging.` },
+          { title: '2. Checker / QC', desc: `Checker ${rec.checker || '-'} memverifikasi ${koliTxt} & scan dokumen di zona staging ${gateName}.` },
+          { title: '3. Forklift Put Away', desc: `Forklift${fkTxt} mengangkut palet dari ${gateName} menuju lantai zona ${zoneLabel}${autoNote}.` }
+        ];
+      }
+      return [
+        { title: '1. Forklift Picking', desc: `Forklift${fkTxt} mengambil ${koliTxt} dari tumpukan lantai zona ${zoneLabel}${autoNote} menuju staging ${gateName}.` },
+        { title: '2. Checker / Verifikasi', desc: `Checker ${rec.checker || '-'} memeriksa kesesuaian item outbound (${koliTxt}) di ${gateName}.` },
+        { title: '3. Muat / Loading', desc: `Forklift menaikkan palet ke ${nopolTxt} di ${gateName}, tenaga BM menyusul dengan kardus kecil.` }
+      ];
+    }
+
+    /*************************************************************************
+     * 5. DATA LOADING & SYNC WITH DOCKQ (Code.gs -> getBootstrapData)
+     *************************************************************************/
+    function setSyncBadge(mode, text) {
+      const badge = document.getElementById('sync-badge');
+      const dot = document.getElementById('sync-dot');
+      const txt = document.getElementById('sync-text');
+      txt.textContent = text;
+      if (mode === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+      } else if (mode === 'demo') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-300';
+        dot.className = 'w-2 h-2 rounded-full bg-violet-500';
+      } else if (mode === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-300';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-300';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+      }
+    }
+
+    // Denah ini hanya Phase 2: data yang menyebut phase lain (mis. "Phase 4") tidak ditampilkan
+    function isPhase2(rec) {
+      const teks = Object.values(rec || {}).filter(v => typeof v === 'string').join(' | ');
+      const sebutan = teks.match(/\b(?:phase|fase)[\s\-_.:]*(?:\d+|iv|iii|ii|i)\b/gi) || [];
+      return sebutan.every(m => /(?:\D2|[\s\-_.:e]ii)$/i.test(m));
+    }
+
+    async function fetchDockqData() {
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+      try {
+        let boot;
+        if (isGasEnvironment()) {
+          boot = await gsRun('getBootstrapData', true);
+          const nowStr = new Date().toTimeString().slice(0, 5);
+          setSyncBadge('live', `LIVE DOCKQ • ${nowStr}`);
+        } else if (API_URL) {
+          const res = await fetch(API_URL, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          boot = await res.json();
+          if (boot.error) throw new Error(boot.error);
+          const jam = new Date().toTimeString().slice(0, 5);
+          setSyncBadge('live', `LIVE DOCKQ • ${jam}`);
+        } else {
+          boot = buildDemoBootstrap();
+          setSyncBadge('demo', 'DEMO MODE (NON-GAS)');
+        }
+
+        armadaData = (Array.isArray(boot && boot.armada) ? boot.armada : []).filter(isPhase2);
+        if (boot && boot.settings && boot.settings.refreshSpeed) {
+          appSettings.refreshSpeed = Math.max(15, Number(boot.settings.refreshSpeed) || 30);
+        }
+
+        if (selectedRecord) {
+          const updated = armadaData.find(r => r.id === selectedRecord.id);
+          if (updated) selectedRecord = updated;
+        }
+
+        updateKPIs();
+        renderQueueList();
+        if (selectedRecord) updateStepPlayerUI();
+        scheduleAutoRefresh();
+      } catch (err) {
+        console.error('DockQ Sync Error:', err);
+        setSyncBadge('error', 'GAGAL SYNC DOCKQ');
+        scheduleAutoRefresh();
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    function scheduleAutoRefresh() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(fetchDockqData, (appSettings.refreshSpeed || 30) * 1000);
+    }
+
+    function getScopedRecords() {
+      if (kpiScope === 'ALL') return armadaData;
+      const today = todayKey();
+      return armadaData.filter(r =>
+        localDateKey(r.jamDatang) === today || r.status === 'WAITING' || r.status === 'PROSES'
+      );
+    }
+
+    function updateKPIs() {
+      const scoped = getScopedRecords();
+      const inbound = scoped.filter(r => r.jenis === 'Inbound').length;
+      const outbound = scoped.filter(r => r.jenis === 'Outbound').length;
+      const waiting = scoped.filter(r => r.status === 'WAITING').length;
+      const proses = scoped.filter(r => r.status === 'PROSES').length;
+      const selesai = scoped.filter(r => r.status === 'SELESAI').length;
+
+      document.getElementById('kpi-total').textContent = scoped.length;
+      document.getElementById('kpi-inbound').textContent = inbound;
+      document.getElementById('kpi-outbound').textContent = outbound;
+      document.getElementById('kpi-waiting').textContent = waiting;
+      document.getElementById('kpi-proses').textContent = proses;
+      document.getElementById('kpi-selesai').textContent = selesai;
+
+      const allProses = armadaData.filter(r => r.status === 'PROSES').length;
+      const allWaiting = armadaData.filter(r => r.status === 'WAITING').length;
+      document.getElementById('tab-cnt-proses').textContent = allProses;
+      document.getElementById('tab-cnt-waiting').textContent = allWaiting;
+      document.getElementById('hud-active-count').textContent = `${allProses + allWaiting} Aktif`;
+    }
+
+    /*************************************************************************
+     * 6. THREE.JS SPRITE HELPER & SCENE INITIALIZATION
+     *************************************************************************/
+    function createLabelSprite(text, bgColor = 'rgba(15, 23, 42, 0.9)', textColor = '#ffffff', borderColor = 'rgba(56,189,248,0.5)', scaleX = 9, scaleY = 1.9) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      const r = 34;
+      bgColor = bgColor.replace(/15, 23, 42|30, 41, 59/, '9, 56, 54');
+      ctx.fillStyle = bgColor;
+      ctx.beginPath();
+      ctx.moveTo(r, 8);
+      ctx.lineTo(canvas.width - r, 8);
+      ctx.quadraticCurveTo(canvas.width - 8, 8, canvas.width - 8, r);
+      ctx.lineTo(canvas.width - 8, canvas.height - r);
+      ctx.quadraticCurveTo(canvas.width - 8, canvas.height - 8, canvas.width - r, canvas.height - 8);
+      ctx.lineTo(r, canvas.height - 8);
+      ctx.quadraticCurveTo(8, canvas.height - 8, 8, canvas.height - r);
+      ctx.lineTo(8, r);
+      ctx.quadraticCurveTo(8, 8, r, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = textColor;
+      ctx.font = '700 46px "Nunito", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 36);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearFilter;
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleX, scaleY, 1);
+      sprite.renderOrder = 10;
+      return sprite;
+    }
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xe6e0d4);
+      scene.fog = new THREE.FogExp2(0xe6e0d4, 0.0024);
+
+      camera = new THREE.PerspectiveCamera(40, width / height, 0.5, 420);
+      camera.position.copy(OVERVIEW_CAM_POS);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.copy(OVERVIEW_TARGET);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI / 2.15;
+      controls.minDistance = 12;
+      controls.maxDistance = 180;
+      controls.autoRotate = false;
+      controls.autoRotateSpeed = 0.6;
+
+      controls.addEventListener('start', () => {
+        userDragging = true;
+        isCameraLerping = false;
+      });
+      controls.addEventListener('end', () => {
+        userDragging = false;
+      });
+
+      // Lighting (Soft Glare-Free Warm Daylight)
+      scene.add(new THREE.HemisphereLight(0xf5f0e6, 0xd1c8b6, 0.78));
+      const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.72);
+      dirLight.position.set(-40, 80, 45);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 10;
+      dirLight.shadow.camera.far = 240;
+      const d = 80;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.22);
+      fillLight.position.set(45, 30, -40);
+      scene.add(fillLight);
+
+      buildWarehouseEnvironment();
+      buildTrucks();
+      buildDynamicEntities();
+
+      window.addEventListener('resize', () => {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (!w || !h) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+    }
+
+    /*************************************************************************
+     * 7. MEMBANGUN GUDANG 3D FLOOR-STACKED (6 GATE & 13 BARIS ZONA A–M)
+     *************************************************************************/
+    function buildWarehouseEnvironment() {
+      // Base Exterior Ground (Soft Warm Taupe Concrete)
+      const apron = new THREE.Mesh(
+        new THREE.BoxGeometry(116, 0.6, 130),
+        new THREE.MeshStandardMaterial({ color: 0xd9d1c3, roughness: 0.94 })
+      );
+      apron.position.set(2, -0.35, 8);
+      apron.receiveShadow = true;
+      scene.add(apron);
+
+      // Soft Muted Slate Asphalt Road (Left Side)
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 122),
+        new THREE.MeshStandardMaterial({ color: 0xb6bec9, roughness: 0.95 })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(-37, 0.01, 8);
+      road.receiveShadow = true;
+      scene.add(road);
+
+      for (let z = -48; z <= 64; z += 7) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 3.2), new THREE.MeshBasicMaterial({ color: 0xeae4d9 }));
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(-42, 0.03, z);
+        scene.add(dash);
+      }
+
+      // Main Warehouse Interior Concrete Floor (Soft Warm Cream / Anti-Glare)
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(66, 0.2, 118),
+        new THREE.MeshStandardMaterial({ color: 0xede7dc, roughness: 0.9 })
+      );
+      floor.position.set(10, -0.08, 8);
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // Soft Sage Staging / Loading Corridor along 6 Gates
+      const greenCorridor = new THREE.Mesh(
+        new THREE.PlaneGeometry(9.0, 102),
+        new THREE.MeshStandardMaterial({ color: 0x3b9c65, roughness: 0.88, transparent: true, opacity: 0.28 })
+      );
+      greenCorridor.rotation.x = -Math.PI / 2;
+      greenCorridor.position.set(-17.5, 0.03, 10);
+      greenCorridor.receiveShadow = true;
+      scene.add(greenCorridor);
+
+      // Perimeter Cutaway Walls (Muted Warm Stone)
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xc8c0b1, roughness: 0.8 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(66, 4.8, 0.6), wallMat);
+      backWall.position.set(10, 2.4, -51);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      scene.add(backWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.8, 118), wallMat);
+      rightWall.position.set(43, 2.4, 8);
+      rightWall.castShadow = true;
+      rightWall.receiveShadow = true;
+      scene.add(rightWall);
+
+      // Helper for Facility Blocks
+      const addFacilityBlock = (x, z, w, d, h, color, title, textColor = '#ffffff') => {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.65 })
+        );
+        mesh.position.set(x, h / 2, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        const lbl = createLabelSprite(title, 'rgba(15, 23, 42, 0.9)', textColor, 'rgba(148,163,184,0.6)', Math.min(11, w * 0.65), 1.6);
+        lbl.position.set(x, h + 1.6, z);
+        scene.add(lbl);
+      };
+
+      // Top Facility Blocks: Office Phase 2, Ruang Mesin, Security
+      addFacilityBlock(14.5, -46.8, 43.2, 5.2, 3.6, 0x475569, 'OFFICE PHASE 2', '#e2e8f0');
+      addFacilityBlock(-16.5, -47.5, 9.5, 3.5, 3.0, 0x334155, 'RUANG MESIN', '#cbd5e1');
+      addFacilityBlock(-16.5, -42.5, 9.5, 3.2, 2.6, 0x0f172a, 'SECURITY', '#38bdf8');
+
+      // Layer Headers (Layer 1, Layer 2, Layer 3)
+      [
+        { x: 0.0,  text: 'LAYER 1 (1–12)' },
+        { x: 14.5, text: 'LAYER 2 (13–25)' },
+        { x: 29.0, text: 'LAYER 3 (26–36)' }
+      ].forEach(lh => {
+        const sp = createLabelSprite(lh.text, 'rgba(30, 41, 59, 0.92)', '#fbbf24', '#f59e0b', 8.5, 1.5);
+        sp.position.set(lh.x, 3.2, -43.0);
+        scene.add(sp);
+      });
+
+      // 6 Loading Docks / Gates
+      GATES.forEach(g => {
+        const header = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 8.2), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+        header.position.set(-22.8, 4.4, g.z);
+        scene.add(header);
+
+        const pad = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.6, 6.4),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, transparent: true, opacity: 0.3 })
+        );
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(g.stagingX, 0.04, g.z);
+        scene.add(pad);
+
+        const lbl = createLabelSprite(g.name, 'rgba(15, 23, 42, 0.94)', '#fde047', '#facc15', 5.2, 1.4);
+        lbl.position.set(-22.8, 6.5, g.z);
+        scene.add(lbl);
+      });
+
+      // Timbangan near Gate 4
+      const scaleMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.25, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5, roughness: 0.4 })
+      );
+      scaleMesh.position.set(-19.2, 0.14, 24.8);
+      scene.add(scaleMesh);
+      const scaleLbl = createLabelSprite('TIMBANGAN', 'rgba(15, 23, 42, 0.9)', '#38bdf8', '#38bdf8', 5.4, 1.3);
+      scaleLbl.position.set(-19.2, 2.2, 24.8);
+      scene.add(scaleLbl);
+
+      // Forklift Parking Area below Gate 5
+      const fkParkPad = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.8, 8.0),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28 })
+      );
+      fkParkPad.rotation.x = -Math.PI / 2;
+      fkParkPad.position.set(-19.2, 0.04, 41.8);
+      scene.add(fkParkPad);
+      const fkParkLbl = createLabelSprite('PARKIR FORKLIFT', 'rgba(15, 23, 42, 0.9)', '#fbbf24', '#f59e0b', 6.5, 1.35);
+      fkParkLbl.position.set(-19.2, 3.6, 41.8);
+      scene.add(fkParkLbl);
+
+      [39.4, 41.8, 44.2].forEach(pz => {
+        const parked = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 1.2, 1.25),
+          new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 })
+        );
+        parked.position.set(-19.2, 0.65, pz);
+        parked.castShadow = true;
+        scene.add(parked);
+      });
+
+      // Bottom Facilities
+      addFacilityBlock(-19.2, 56.8, 4.4, 2.8, 0.6, 0x38bdf8, 'OP. HANDJACK', '#ffffff');
+      addFacilityBlock(-17.8, 61.5, 7.2, 3.6, 1.2, 0xeab308, 'MEJA CHECKER', '#fde047');
+      addFacilityBlock(-6.5,  61.5, 12.5, 4.4, 3.2, 0x65a30d, 'OFFICE', '#ffffff');
+      addFacilityBlock(14.5,  61.5, 23.0, 4.4, 0.3, 0xfef3c7, 'KARANTINA', '#fbbf24');
+      addFacilityBlock(33.5,  61.5, 13.0, 4.8, 3.4, 0xdc2626, 'CHEMICAL STORAGE HSE', '#fca5a5');
+
+      // Row Letters (A–M) on Right Edge
+      const rowZMap = {
+        A: -39.0, B: -30.0, C: -24.6, D: -14.5, E: -9.1,
+        F: 1.0, G: 6.4, H: 16.5, I: 21.9, J: 32.0, K: 37.4, L: 47.5, M: 52.9
+      };
+      Object.entries(rowZMap).forEach(([letter, rz]) => {
+        const rl = createLabelSprite(letter, 'rgba(15, 23, 42, 0.9)', '#38bdf8', '#38bdf8', 2.4, 1.6);
+        rl.position.set(39.0, 2.4, rz);
+        scene.add(rl);
+      });
+
+      // Floor-Stacked Cargo Materials (NO Steel Racking)
+      const palletMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+      const boxMat1 = new THREE.MeshStandardMaterial({ color: 0xc2935b, roughness: 0.85 });
+      const boxMat2 = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.85 });
+      const crateMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.8 });
+
+      Object.values(ZONES).forEach(z => {
+        // Colored Floor Zone Mat (Soft Matte Finish)
+        const zoneFloor = new THREE.Mesh(
+          new THREE.BoxGeometry(z.w, 0.08, z.d),
+          new THREE.MeshStandardMaterial({ color: z.color, roughness: 0.88 })
+        );
+        zoneFloor.position.set(z.x, 0.04, z.z);
+        zoneFloor.receiveShadow = true;
+        scene.add(zoneFloor);
+
+        // Floor Grid Lines (Slot Dividers)
+        const numSlots = Math.max(3, Math.round(z.w / 3.4));
+        const slotW = z.w / numSlots;
+        const startX = z.x - z.w / 2 + slotW / 2;
+
+        for (let i = 0; i < numSlots; i++) {
+          const sx = startX + i * slotW;
+          const divider = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.08, z.d),
+            new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.25 })
+          );
+          divider.rotation.x = -Math.PI / 2;
+          divider.position.set(sx - slotW / 2, 0.09, z.z);
+          scene.add(divider);
+
+          // Floor-Stacked Cargo (skip Row B "KOSONG")
+          if (!z.empty) {
+            const pal = new THREE.Mesh(new THREE.BoxGeometry(slotW * 0.72, 0.16, 2.5), palletMat);
+            pal.position.set(sx, 0.16, z.z);
+            pal.receiveShadow = true;
+            scene.add(pal);
+
+            const h1 = 0.95 + ((i * 7) % 3) * 0.22;
+            const cargo1 = new THREE.Mesh(
+              new THREE.BoxGeometry(slotW * 0.64, h1, 2.15),
+              (i % 3 === 0) ? crateMat : (i % 2 === 0 ? boxMat1 : boxMat2)
+            );
+            cargo1.position.set(sx, 0.24 + h1 / 2, z.z);
+            cargo1.castShadow = true;
+            cargo1.receiveShadow = true;
+            scene.add(cargo1);
+
+            if (i % 2 === 0) {
+              const h2 = 0.75;
+              const cargo2 = new THREE.Mesh(
+                new THREE.BoxGeometry(slotW * 0.52, h2, 1.75),
+                i % 4 === 0 ? boxMat2 : boxMat1
+              );
+              cargo2.position.set(sx, 0.24 + h1 + h2 / 2, z.z);
+              cargo2.castShadow = true;
+              cargo2.receiveShadow = true;
+              scene.add(cargo2);
+            }
+          }
+        }
+
+        // Floating Zone Label
+        const isLight = (z.color === 0xe6e0d4 || z.color === 0xdec04a || z.color === 0xe5b38a);
+        const labelBg = '#' + z.color.toString(16).padStart(6, '0');
+        const labelTextColor = isLight ? '#1e293b' : '#f8f5ee';
+        const spriteW = Math.min(13.5, Math.max(6.2, z.label.length * 0.52));
+        const zoneSprite = createLabelSprite(z.label, labelBg, labelTextColor, 'rgba(30,41,59,0.65)', spriteW, 1.55);
+        zoneSprite.position.set(z.x, 3.6, z.z);
+        scene.add(zoneSprite);
+      });
+    }
+
+    /*************************************************************************
+     * 8. TRUK 3D & ENTITAS DINAMIS (FORKLIFT, PETUGAS, PALET)
+     *************************************************************************/
+    const CKB_GREEN = 0x006766;
+    const CKB_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPsAAABWCAYAAAAJ8OCWAAAYhElEQVR42u2df3BWVXrHP2A6al9EsN2ohAXXt9uoQDsQ4oJLrEtpiVOzxYLjuju7cRTB2R1LELRd7Sjs1LSsPwhtd0fwx4h2xO1qtaBDKNZ2BY2KSWa7FrEaRSGoOJsga7o4ZuftH+c55uRw7nvvfd/74yW5z8ydvLnve899znPO9zw/znPOGVMoFDgBKAdMsO6NMz6Pdzxz1Pj8CfAZ8FvAEbk3QEYZjSKqqkBATwLOMMB8OpAHTpb/JwET5f4pcu8LHmV+BBwD9gOHDJAfBfqBj2Ug6JPvj2SDQEYjlcakqNlrBLhTBLhTgQuBM4EZCQ9E3cA+4E3gXaBXBog3si6SUQb20qgWmA6cA9QB5wEzK1AuPQL8LrlekgEgjgHvGx5uSFTW0hagMwGr7EoZsNOwCH8C7JH/7xrB1plWgH1imfYCrwXtm0mAvQZYINp6fgpau1waBJ6V6+mItf1i4PGY+V8CPBFz+y4DbkupfX4AbJIOXysW2migQbFC3wzaN+MEXS3wHeDSExDgtowa5foWsB34cUSa/pwELJT3Ygb6SmBVSm1zrWh1rcnnjCKrvAoVy8pL37wMeBG4NUmw54C1wCJhZCTRTLkuBb4P7CizvLqY+X2T4bMSUbfzbaLV0yCXxbJ4FLvkl8j1NeBPXK7M2IhfuAoV0V41AoFug/5pqWeuDLCcHTOfXcDBGGMBaQC9RzSZyzVpIqO5wM/F6opFs9eK3zB5lJlRd6GmCVsJHxSaB3wxZh77iCdYtYt0AqvdwHKGgnG2S5GRojwqqHye2f5RaPZVEhSZPEoFewtwTwka/izij17vj0GjF1ICerto7j0e30/PMD6MJmMFf8sBew3wqGi30U7LgOtDPhN30LKbaINzOVQCUhq0RXz0YkHRv8i64XHUiBE8LRXstcD9wFWZPD+nu4D6EL+fEjM/+xjKGozCTUsL6K3ANwO4I/VZF3TSZdrFKQXs9TLSNmZydGqgmoAy/L2YeXmHoXUA5VA9KnEjaRoEVlNkKsmimVn3c9IlqMSt0GCvRyUxZIJ1U14LNoBWnxEzLz2UH5xbCLxC8jkSPSLHu0NYHhl5Ux2QCwP2WgF6ptH9zXm/YN05CQCoNwKgP52C/LqB7xEu629O1u2K0nnABUE7XA1wewb0wNTo01njnl9vp/RIfE74X5eCRm9HJersCflc0GSabmAb4WZO5vtYsu1i/ZSabzEtAVzNCAr2nJhUaQfjdI56P0OZYf2o5a6gFpN8GWgg/WnAVUXAXkP8wbl+Skum0QtaNqYA9C2ozMtS1h5cEPB3x8Ra2Rvw9wPAHQHc1keF71IAf2UCYK8CfjdIg84jvem1QWAD0IGaRjqKigofcfij5nr4GcAVKVoic4Ufl888CZgV8/vfLMFfTxPorZS+3qCW4Nmac8UVbSG6BU2NYvWupcKXRFcF6AA/Sgnkfy2j8CcBO8GAXL1iBu4QiyStgWoe7tz5GcSbSjwIvF0C0K8H/j4FoK8G7qX0YOL0EsD5jFiqeyKqg7Z6Kxrwfg17D8nnuG+S9x6kvGhyr3SifuCBFGQ73QPscWfN/SKEmWoCPelBcVAG4/Yy27kUKylPdDkIJwzgi0Xj9TrlpEf5G0VYUeR0DwAPij+YNNV5yDQX83vfCtmR70kB6D2oZI8nImjnr5UwyFxIPJuRvEM8C4+ikPf+YmDfljBDS1DzqnEs3GhJQcDnePjr8xPQmEE78sYUBvRu0YI7IigrB1SHlM1FEZrvdtyhlcrcJecA8JqXGV9PsokzVxPvbiqHUUG+uQnWyfWuMxKQa9AtqF5MWB4a6E0RatV5IdyiOIG+ieCZfmlQJ/CGl2bfkCAjrcDmBN6ztgKEHvcyzB6CpbYeSAHo7ahp0SjN5+kECyjGDfTlFQz0HmCnl89en2BH6E5wRHwtZaHniD84d8CnnjnUhhZJ5yG0onb3idrErQvY2Ucr0EFt27XDC+wrE2QkyUSd3pSFPhm1XVCcdKxIPWtIZ9OJMItZwg6efpmIOj4QBug1BMu1bz0BgN4ufILDBKpBRSqTGu3TmKIYTOg9v7D+H5+AxdTlcb8WNSORJNB7pI0fjKn8Cyi+00+xXW0oIqfbUbnkxZ5trXAfXQO9xbSmbLAvILl59R+nIIDVqHn3JOhj6/+4U2QHgf/1cMs2Jgz0bqLZkNMP7FN93h9Wo99uWJsbPTR3uUCvScDK3ALcZL/HBvvChDrDJqJZax2W7iYdyhH/ttHvovYds9vz7xIGeqmLWcKS104/pWj0GuBOy62ciUqtPT1CoNcDS1G5DXFYtf+Fyjp1ZiRWpWTC38/oOlNtAvFvGw3DEzoWo1auJZkBWc5ilrA0zaP+UQBdU2PEQN8i7TGFaPPzu1HnGTxVrO4m2OeQzPE9B4k+VbHSaRxq2ilOesUYQNMAejmLWUoxhc+MSKOvRy2a8nP/7o4I6HoQaRPAfxyBlXx/kHqbYJ9LMosgHk7JhE+TxhP/dFdnSkDXi5bKWcwSlqYz/Hy8g6KZ3wgJ9PvxXxmpF+pEBXTTargd+FWZstC7Hu31k3+V4VNOS6ihuhh9xyJPSeAdzwvQHyO5lWtpAF2DPW8AfUHMQC+1bgtRq0a9Bt4opp710WRX+MVK9Dz7ZIdZFBe9N8qAngP+NIH3LEoY6FpZjE9h8D57BAA9ampEpUDX+4HdNoviom7iO3usUmkCyWxzfAvpHJ55C8mesZYTSyluoJezKKs+YaCbg+8reKRla7DPSoix50hv//G0aBwjezfeKtR0UlLHL80DTkMdChEn0KP20ZOk/cXAfnJCTLxP+mmraYB9pFMjyeVo9MngsqcCgb6wAoCuB+CNrpvaLEqC+kcZ0HOoTfpHA21EpQjHnUwTtvxa1DRXEkC3TfdrgRdClvNMRIPFNaikoF4T7JOBLyTUIT5m9NGCUVLPKtQiqpsqyHpLCuhePvoDqDz7MO7GgYjArttjtWnGj2d4SmBG0Zu4o4WuonIObNCLWvzk3xqzj76P9M6hm4+xDVoVaveU8SO08+UIvqd4FHTUGsVH4zHWbag19W+kDPS2gEAvNwX2XwO08yvAmBTkMB5jl+MqVAApP0I7XiPWGdUx02qrk391FIJ9MnCdaT6OUNNd++h+QNe76KZBeYxdjscaDCVBSboLOVTUNkmyz0ZbNEpdl1UkF50PC/RB4gnGuUgfUPlEim3x+6bPniQApxL/VsqariTZ4Fgrx28j3DSKYxU/SrCtQU2vBQH68gSB/lcpAx1UTsLnYE8yQn4hKqMsbqon+YyypxiecVXD6KY8at12Uhr9/oBAL2fnnMUnGNAxMaDN+HcT9KEnJdDwPyD55Z32KSzTyWhZAuZ8UB99OWrzxXKAvu4EA/owGkvy6atLYzTv0jhaetCh1UGlc2YU71mBtajFKn7tfa0AfSABoH+vwoA+aIJ9P8kuTlkWExiL7TiStFbX9cxIAeSOGIF+iU9Hv1ZM93JWr4UB+o6QffYO4l1I9Ctbs7+VcAd4nGgTDRYytIFBktSNisC7jo/OaIhujri9tel+SQDT/cEy+1UQH32wBKDngO+iYkuPxejuvGyCvZd01pi/AjRH0OiPojY5TIP+CXeu9uQM38OoiuhOGdLbYgcx3csF+tMBgX5ZCUC/RS4tn/YYAN+DkbqsA3Tvk9xcu0kPAQUBfS6EoBaicoj3paDNNW0p0sCXVSjoBlN891zU/HsUGt1vyfDVlB91b8d/NqdUoN9jAN2kdqJdOHUA2K3/GVMoFKAy1uBq2sTx+5+fgdpnq1LmrXsoftJIGocm+pEOUh0hnU0utNz+jNJSaYP46Bro5ZwdqDV6nEBfliCWhva+LxQK+vqXQkZB6LNCoXCNITfXVWn8LjZ4W5UyP4/6yM511RYKhe0Bym4uoWzzWijyCiLThSHLzhUKhY0Jt/swHs2z3n6Sspl3otAPfUzE2gritUe0jzkVdDfHZ/olSVeg1loHpSCZcSeCRr+PZGdonrV5HGv5C89mWC5Kd+N/bFWlLPHUhxq6OuXSFPmqEsAHHRQn4Z8ZV8lArxGgJx1barNvmGAfcP0go2EBufX4b8xwUQXw2k7xAxN2SH3SokbgOwQLyk7xAd/SMoG+OCDQe0oEehq5H5tcfI51dILWDNdOoK8l2A4s9RXAawv+2zetTZnPKwOY5jnUZqhxAv3xAEDvprSEmTSA3oNKFz+ePAIJ27M43LCAUk2IIMxnKfK6MQSvSKAxTdruw29NoVA44HjuLSvoWMq1OGBbdRUKhfqQZddIv0mDPHkd68D/gIyY3ZlCZzXh9lSbR3rTWquxNhgMQDtSbme9K20xc36yQ6OXu9Ak6Mk5UZ0Im6Q8fU+EsakXNafdPkpBfhBYgprXDQOetFa6XVsCr7qdv5+yrB/Ae+uwSQ4T9RsRAH3dCAP6QQF6UTdjrE9HWCrO/miiVtSmF08QfvFEGjvJNlLeQo/dpHduvaaVHtp9RkwaPT+CgN6BWmHpH08I6IcuHgW++Xbxd3Jl+IFvJcxzbZl+q77qK0D+ix397kUjQaQ5IR/9rRPIR18VJkYTtkIbRyDIt0YEmvqEg3M1EQFdA2tVBbRFzuIpqsy4oMrqRAH6i6X02bEh/bvlEjBp5cTOtjsofu444OtEs+3xjISCcx3Cd5QHMQyg5prTjtHcZ3zWfvzVEU2vBZmyuiqk6Z5L2HTfhDp04qJS+qxeCFMK5SSItRCVEVVVweAeRGUHPiZ/4zix5NEEGn0L8Z64EhQYcccgdqBWQp5E+avX4gT6TuJb8DQo/Pwn8LzEVso6GrscsNsVnyfR6AXAl+X+1AQHgUGG9tI7ilr+2imC2kv8Z4gvBM6KsfwPomjwAO14AWqVYZq0QwJevWXWpZHjD9b8QP6OY2hLtv0laErd5/sirvtR4etI1G0dFdi9opPT5e9E1P7Vp8nnU4zffTFgeQeMzx9JWf3AOyLw/ahNON4FDpNRRhklBvYgI+MEGWH9jp86aozCkY94GWWUgT2jjDIaMTQ2E0FGGWVgzyijjDKwZ5RRRhnYM8ooowzsGWWUUXpUBVSjtv7pR2US5VApeaCSUjTp+0fkd9UUnyPXv8vjfXKr/o1J1cBXUIkdfUAXw5MrTP5MOkDx+fU6x++8ytI0BnhdfjcFtce9i/ahpgPrSuBL86FXfQXJEahjaDnta1Y74SPPl6135IDzpf0/YGha037uOeM7/UzBp13rishA18HFEwF48JPPJHnOJZ+6AP222qPN7f7jkp2mPCqv5D1UXsiEEmUx20PWY6Tsw9Y758nntwU/ii9ZZKAXhFQXCoV8oVAYlHsNRiJ9Xnbt2Cmf1wRYYFItzxTbBcRM1vcqs8VYJFFt8GdTn8eiiZzxzF7j/uwAiw7y8v5ipOXkVdcnpRyvRQrNDt5c12yPd3SIXMzfVhcKhbYi8jTbVfNYbfDTV2Sr5iByo1AoHJPPTcb76jzq0OIhE5N6rbJc7dzh0RfzhlyK9cl1Rd5v8pGXsrz6Xd54T07kW5A+bv5mq6P8No8FQX7YeNLx/U6RuWcq60nydyfDs90AfsfQ+vpIn4tRp3QcAn4q97oxDoJHnXRqHw293/jcBqyQzxvku/moTTTWy2i7zeLPPFLoK6idXW+TEW2X8d0S45nzZaR8VUbFtTLiTgUWOXj9wCjHrB/WfRx1nQpcKuWOA75F6dl9daiFEDNFtg/L/fVS7w5UnvZh0TirLHl2o3LFXfI0ZdogMpwosulEbf28CHWCz26Rm5b9uVJmP/Azih//nQdeAE4GXkJtX/5HUvZ6KWOz/O4heWal3F8k11qRt8uauUlkcYihE1dWCH+vM7Q32+mO/qNpr6NtzTa/XqyG51FZoWtRJwd/yXquSdrqJdGsJzlkcS8qvVy35znC7wqxMNZ49CuTOqX8NUb/vdrgdYHwt9RLs5u0xhqpuvRIYVwthnZwjW49og28RmT9zh5H2WuM0S5njKYFhyZ70mNJZJehAe2R0+Rhp3xf7VG/Nh/N2+V43tQkzWVo9nWGjO0193st/poMDWTLs81qq7zV/s2WvPVzHR51aLCeN78zNXvOaMt1HvLtsOTxpEf7NnjI6JhYcA0Wf8cM7V4t/azg05bNBq85xyEgg1LWbEODmtbbVsuq2WrhqdlhUen7g8Kzqdm7fPZa2OqwoqoNudYVC9B9Kn//xsfHoYhPrmkicLb4Qeal/dQb5O//OEbsNeKbtHj4aznDp9aLHszFCQ3AH8jnucaoW+2og7ZaTvOox1R5l10Pm8znDxsaZGaJWj0vFgmo44NsOegjfqYJf3onljslnmBSi8jzco93vS3XCtQqu2ap41x5brNH259aRG66na4DfuPQnvdJ2XONOASiqbYydOzX5fK7XR7vuFc06PPSb2aLz3oKaimzKz7k1Sc1nYxa4JSzZKuPOe8XzbzA8JVnM7R33suOmEC1ZUWa1t5msTxOcdTvrCL8dsnfrVL3BsOvnwt0FgN7t5hQJwngy6GJwsSH1jXfMMFNhnUHbzKuBkdDdEjD70ItB1yAOrHFFPBiqcNK+f8lMT2/WUI9FqFy9M06bPQAvA0gPYDmSpTfZA+Xwb53npiDuiMOGINek3W5aBfwj8Jzk5jTH0rbNJTZDyYB/y2DukkDDtN0rfDfZPSdDo9+oOlW6be/EdN1j7RXG+6tqD50XEus36wA/hm1NHoX6njzfuAfBKQfGC6VHsznyecNRQKK46Qc16o51zMz5d02v7MMpfiUUffn5fvP615s+ekU+eFt4ld9G/ilof3Cksvf0CP8R5aWyBm+pUlnWv9/IiOvFvJa1Ikth42R+2KjA+XFT5wjA819hFtU4/LZuwOUMaFMkBR8yppgxVM+9fBnmxzRXBe1ScduAv5QLJqZ0oG+bvn6YejTEL9dg9pQ4zKDhznAvwF/7qHdB2QwWCL8ThOrdIU8v9z6/QaH1rUHon7pZ+fKhVg724x3dhqWVZ0x2PrtYzixiBU04ODjYQe/5kB/ubTZHwuv06TuFwNXBFlr3iwj6+3yws4SGvlt4A4JirnoOWFymiHAXRJo+BLwl8Bve2jas4C75LMNhEsNE36DNWDME8CH6bg/FTM4LJ3hM2r70RHU7jozRTvabaCn4X4pZvv7hjZ4XN55p3S+iY5BFNEI5jTQbiNAlDdkfEsZYN8r7THN6gv6nTqw2iCdVfOgp7huFR7qhk0pDQFkvmEKbzam7trkuTskuGi6NH70MGpnpinAv4v87PX+b4gyWyRK8WLBitca+QEZVBY4yqqWfmsHmfdL/b1c2Vkis83SPvreY9IP5gVJqnnOAMrEMsz4sw2/J2fNLW8zGr1J7ndKR33H8J1cQusB/lZGuBXAd41yF4kJv01mFnYaJtlEGQHD0FQrTpArYlLq72ZLVNQV6fWbd9dXj+HiXGfFUOqMqPsLlqZpEi2Xk47zuMNvtalBTPcbDPekRyLt5dBhURonSbtUG3X9trzzRrl3o/x/l6HlXgd+7vOOrZaPf1j6xdsB5VysPV8VxYfw1mTV7WeG2T9TIv8DHlbYAEP79S822jMn/fchAanLZ/fi9zF5rtnAxiFzcAui2QfEh7uC4/fxDgP2a4wAhhn8aJHOpKcwtorf/b4MENfJ88UOnewUjfOQWAH/Afza0OorrSm0WTKqXiyCDmqtXIjac9ymTRaIbjBM1llifj4FbPcp/1zRZKca995HbXn1CPBV6WSnCrCPoM5MmynyecSIfWh5rkftPqPlebP8xpannhrabQTotEaZIGXpIFhQsgfoR8QN0IPwc8Z0kw4+IhpYT7XdZvC+SiyQTgeQBqTf3Cw8ah99vrT1NkurI2W7rA+vray2ieJbIe8wE2A6RZtPNORYzIrbLuXp9nzGap9bHD77siL83ilt/ZBYw0fE/Z4jA8tuPU3TJ1Mt5tRbhzWx3+xIUPCbmvJKGtB0zPGOnY6EkRZjCqnaSPjwSiJZI5+POaaQ9G+3yvfNFq+9RerX55NU02FMN9n8+yXV9DmeteVdJ1NBfY7p0TpHHV3y7LLk6UqqaXC0W5eUl3NMvfV5JA51eSTVtDkSP+wpvSaPvtBcZAqqWmTR50hqmm3sBtvlIWtTDuYUpNdU6hqP/vekYxqyzSOhqc3it8uSRc7ASsEjAadaftfiqPtW3T/HFAoFV7qsToW002X1/X3WqGWXYT5zXpFAEA4/Pm9ZEIcYnoqYM6ahXnX4O2aKoyud0HzPRI5PE9Ypsq76eZF+R52jrl6plAQs35XGOsXQ/r928GvK/yyHPHsc/p4tZ7sd/s/DAjLb3q5nnUcb2HU45OFe+PUFL9P8fEs+5vv9+qTuD1592uw7NkaCPFOKLBqkHsX49ar759//P/k0FyK2dpS2AAAAAElFTkSuQmCC';
+    let ckbLogoTexture = null;
+
+    function createTruckMesh() {
+      const group = new THREE.Group();
+      const paint = new THREE.MeshStandardMaterial({ color: CKB_GREEN, roughness: 0.38, metalness: 0.12 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x1f2a2c, roughness: 0.75 });
+      const chrome = new THREE.MeshStandardMaterial({ color: 0xc7d0d1, roughness: 0.3, metalness: 0.5 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x10242b, metalness: 0.8, roughness: 0.1 });
+      const box = (w, h, d, mat, x, y, z) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        group.add(m);
+        return m;
+      };
+
+      // Bak boks + rusuk + pintu belakang
+      box(8.5, 0.1, 3.0, paint, 1.2, 4.4, 0);
+      box(8.5, 0.1, 2.9, dark, 1.2, 1.1, 0);
+      [-1.46, 1.46].forEach(z => box(8.5, 3.3, 0.08, paint, 1.2, 2.75, z));
+      box(0.1, 3.3, 2.9, paint, -3.0, 2.75, 0);
+      group.userData.doors = [1, -1].map(side => {
+        const pivot = new THREE.Group();
+        pivot.position.set(5.45, 2.75, side * 1.47);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.3, 1.46), paint);
+        leaf.position.z = -side * 0.73;
+        const rod = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.0, 0.07), chrome);
+        rod.position.set(0.06, 0, -side * 1.1);
+        pivot.add(leaf, rod);
+        group.add(pivot);
+        return { pivot, side };
+      });
+      [-3.0, 5.4].forEach(x => [-1.52, 1.52].forEach(z => box(0.14, 3.45, 0.06, chrome, x, 2.75, z)));
+      [-1.52, 1.52].forEach(z => box(8.5, 0.14, 0.06, chrome, 1.2, 1.1, z));
+
+      // Sasis, kabin, kaca, bumper, spion
+      box(11.2, 0.3, 1.8, dark, -0.4, 0.9, 0);
+      box(2.6, 2.3, 2.85, paint, -4.6, 2.05, 0);
+      box(2.2, 0.35, 2.6, paint, -4.45, 3.35, 0);
+      box(0.08, 0.95, 2.45, glassMat, -5.92, 2.55, 0);
+      [-1.44, 1.44].forEach(z => box(1.3, 0.85, 0.04, glassMat, -4.95, 2.55, z));
+      box(0.35, 0.45, 2.95, dark, -5.95, 0.95, 0);
+      box(0.08, 0.6, 1.5, dark, -5.94, 1.55, 0);
+      [-1.7, 1.7].forEach(z => box(0.14, 0.7, 0.28, dark, -5.7, 2.45, z));
+
+      // Logo CKB di kedua sisi bak
+      if (!ckbLogoTexture) {
+        ckbLogoTexture = new THREE.TextureLoader().load(CKB_LOGO_URI);
+        ckbLogoTexture.anisotropy = 8;
+      }
+      const logoMat = new THREE.MeshBasicMaterial({ map: ckbLogoTexture, transparent: true });
+      [1, -1].forEach(side => {
+        const logo = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 5.0 * 0.3426), logoMat);
+        logo.position.set(1.2, 2.85, side * 1.56);
+        if (side < 0) logo.rotation.y = Math.PI;
+        group.add(logo);
+      });
+
+      const wheelGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.45, 24);
+      const hubGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.48, 12);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111718, roughness: 0.92 });
+      [-4.5, 0.2, 2.9, 4.3].forEach(wx => [-1.4, 1.4].forEach(wz => {
+        [[wheelGeo, wheelMat], [hubGeo, chrome]].forEach(([geo, mat]) => {
+          const w = new THREE.Mesh(geo, mat);
+          w.rotation.x = Math.PI / 2;
+          w.position.set(wx, 0.58, wz);
+          group.add(w);
+        });
+      }));
+
+      const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.45), lightMat);
+      hl1.position.set(-6.16, 0.98, -1.05);
+      const hl2 = hl1.clone();
+      hl2.position.z = 1.05;
+      group.add(hl1, hl2);
+      group.userData.headlights = [hl1, hl2];
+
+      return group;
+    }
+
+    function buildTrucks() {
+      GATES.forEach((g, idx) => {
+        const truck = createTruckMesh();
+        truck.position.set(g.truckX, 0, g.z);
+        scene.add(truck);
+        trucks.push(truck);
+      });
+    }
+
+    // Pekerja proporsional: seragam hijau, helm kuning, APD lengkap. Menghadap +Z.
+    function createWorkerMesh(role) {
+      const group = new THREE.Group();
+      const M = (color, roughness = 0.75, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+      const shirt = M(0x1f7a45), pants = M(0x2f3b34), skin = M(0xc98f65, 0.6), vest = M(0xc6e62e, 0.6),
+            tape = M(0xe8eef0, 0.2, 0.55), helmet = M(0xffc400, 0.28, 0.08), black = M(0x171b1c, 0.8),
+            boot = M(0x3a2a1c, 0.7), glove = M(0x4a4f52, 0.9), lens = M(0x1b3440, 0.1, 0.7);
+
+      const add = (parent, geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.scale.set(sx, sy, sz);
+        m.castShadow = true;
+        parent.add(m);
+        return m;
+      };
+      const ball = r => new THREE.SphereGeometry(r, 18, 14);
+      const tube = (top, bottom, h) => new THREE.CylinderGeometry(top, bottom, h, 16);
+      const pivot = (parent, x, y, z) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        parent.add(g);
+        return g;
+      };
+      const lathe = (pts, start, len) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 28, start, len);
+
+      // Kaki: paha, lutut, betis, sepatu safety
+      const legs = [-1, 1].map(side => {
+        const hip = pivot(group, side * 0.13, 1.02, 0);
+        add(hip, tube(0.125, 0.095, 0.48), pants, 0, -0.24, 0);
+        const knee = pivot(hip, 0, -0.48, 0);
+        add(knee, ball(0.097), pants, 0, 0, 0);
+        add(knee, tube(0.095, 0.075, 0.44), pants, 0, -0.22, 0);
+        add(knee, tube(0.087, 0.095, 0.14), boot, 0, -0.42, 0);
+        add(knee, ball(0.1), boot, 0, -0.47, 0.06, 1, 0.7, 1.65);
+        add(knee, new THREE.BoxGeometry(0.19, 0.045, 0.32), black, 0, -0.53, 0.06);
+        return { hip, knee };
+      });
+
+      // Badan (baju hijau) + rompi reflektif terbuka di dada + sabuk
+      const body = [[0.2, 0], [0.215, 0.16], [0.26, 0.42], [0.27, 0.52], [0.21, 0.62], [0.09, 0.68]];
+      add(group, lathe(body, 0, Math.PI * 2), shirt, 0, 1.0, 0, 1, 1, 0.68);
+      const gap = 0.55;
+      add(group, lathe(body.slice(0, 5).map(p => [p[0] + 0.018, p[1]]), gap / 2, Math.PI * 2 - gap),
+          M(0xc6e62e, 0.6), 0, 1.0, 0, 1, 1, 0.7).material.side = THREE.DoubleSide;
+      [[0.11, 0.239], [0.25, 0.262]].forEach(([y, r]) =>
+        add(group, new THREE.CylinderGeometry(r + 0.008, r, 0.055, 28, 1, true, gap / 2, Math.PI * 2 - gap), tape, 0, 1.0 + y, 0, 1, 1, 0.71));
+      add(group, tube(0.215, 0.215, 0.07), black, 0, 1.01, 0, 1, 1, 0.7);
+      add(group, ball(0.2), pants, 0, 0.99, 0, 1, 0.65, 0.7);
+
+      // Lengan: bahu, siku, sarung tangan
+      const arms = [-1, 1].map(side => {
+        const shoulder = pivot(group, side * 0.3, 1.52, 0);
+        shoulder.rotation.z = side * 0.09;
+        add(shoulder, ball(0.095), shirt, 0, 0, 0);
+        add(shoulder, tube(0.085, 0.068, 0.32), shirt, 0, -0.16, 0);
+        const elbow = pivot(shoulder, 0, -0.32, 0);
+        add(elbow, ball(0.07), shirt, 0, 0, 0);
+        add(elbow, tube(0.068, 0.052, 0.28), shirt, 0, -0.14, 0);
+        add(elbow, ball(0.068), glove, 0, -0.32, 0, 0.85, 1.2, 1);
+        return { shoulder, elbow };
+      });
+
+      // Kepala: leher, wajah, telinga, kacamata safety
+      add(group, tube(0.07, 0.08, 0.12), skin, 0, 1.71, 0);
+      add(group, ball(0.155), skin, 0, 1.86, 0, 0.92, 1.12, 0.98);
+      add(group, ball(0.03), skin, 0, 1.845, 0.152, 0.8, 1.3, 1);
+      [-1, 1].forEach(s => {
+        add(group, ball(0.038), skin, s * 0.143, 1.855, 0, 0.5, 1.2, 0.8);
+        add(group, new THREE.BoxGeometry(0.085, 0.045, 0.02), lens, s * 0.055, 1.885, 0.15);
+      });
+      add(group, new THREE.BoxGeometry(0.035, 0.01, 0.02), black, 0, 1.895, 0.155);
+      add(group, new THREE.BoxGeometry(0.07, 0.012, 0.012), M(0x8a4b3a), 0, 1.79, 0.145);
+
+      // Helm proyek kuning: cangkang, rusuk, lidah helm, tali dagu
+      add(group, new THREE.SphereGeometry(0.19, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), helmet, 0, 1.945, 0, 1, 0.95, 1.08);
+      add(group, tube(0.215, 0.222, 0.025), helmet, 0, 1.945, 0.015, 1, 1, 1.12);
+      add(group, new THREE.TorusGeometry(0.19, 0.018, 8, 20, Math.PI), helmet, 0, 1.945, 0, 1.08, 0.97, 1).rotation.y = Math.PI / 2;
+      add(group, new THREE.TorusGeometry(0.15, 0.008, 6, 20, Math.PI), black, 0, 1.91, 0.02, 1, 1.05, 1).rotation.z = Math.PI;
+
+      if (role === 'push') {
+        arms.forEach(a => { a.shoulder.rotation.x = -1.0; a.elbow.rotation.x = -0.45; });
+      } else if (role === 'checker') {
+        arms.forEach(a => { a.shoulder.rotation.x = -0.35; a.elbow.rotation.x = -1.15; });
+        const tablet = add(group, new THREE.BoxGeometry(0.42, 0.03, 0.28), black, 0, 1.22, 0.45);
+        tablet.rotation.x = -0.45;
+        add(tablet, new THREE.BoxGeometry(0.36, 0.01, 0.22), M(0x9fd8ff, 0.3), 0, 0.022, 0);
+      } else if (role === 'driver') {
+        legs.forEach(l => { l.hip.rotation.x = -1.45; l.knee.rotation.x = 1.4; });
+        arms.forEach(a => { a.shoulder.rotation.x = -0.7; a.elbow.rotation.x = -0.75; });
+        add(group, new THREE.TorusGeometry(0.19, 0.028, 8, 24), black, 0, 1.3, 0.52).rotation.x = -0.9;
+      }
+
+      group.userData.legs = legs;
+      group.userData.arms = arms;
+      return group;
+    }
+
+    function poseWalker(worker, time, heading, moving) {
+      if (heading !== null) worker.rotation.y = heading;
+      const phase = moving ? Math.sin(time * 7) : 0;
+      worker.userData.legs.forEach((leg, i) => {
+        const p = i ? -phase : phase;
+        leg.hip.rotation.x = p * 0.5;
+        leg.knee.rotation.x = Math.max(0, -p) * 0.7;
+      });
+    }
+
+    function createCargoPallet(glowColor = 0x38bdf8) {
+      const group = new THREE.Group();
+      const pallet = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 0.18, 1.7),
+        new THREE.MeshStandardMaterial({ color: 0x92400e })
+      );
+      pallet.position.y = 0.09;
+      group.add(pallet);
+
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 1.15, 1.45),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 })
+      );
+      box.position.y = 0.76;
+      box.castShadow = true;
+      group.add(box);
+
+      const glow = new THREE.Mesh(
+        new THREE.BoxGeometry(1.78, 1.42, 1.78),
+        new THREE.MeshBasicMaterial({ color: glowColor, wireframe: true, transparent: true, opacity: 0.85 })
+      );
+      glow.position.y = 0.72;
+      group.add(glow);
+      group.userData.glowMesh = glow;
+
+      return group;
+    }
+
+    function spawnActors() {
+      // 1. Forklift 3D
+      forkliftGroup = new THREE.Group();
+
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 1.1, 1.45),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+      );
+      body.position.set(-0.3, 0.85, 0);
+      body.castShadow = true;
+      forkliftGroup.add(body);
+
+      const cageMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.35), cageMat);
+      roof.position.set(-0.2, 2.55, 0);
+      forkliftGroup.add(roof);
+
+      [[-0.85, -0.6], [-0.85, 0.6], [0.45, -0.6], [0.45, 0.6]].forEach(([px, pz]) => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.1), cageMat);
+        pillar.position.set(px, 1.95, pz);
+        forkliftGroup.add(pillar);
+      });
+
+      const driver = createWorkerMesh('driver');
+      driver.scale.set(0.85, 0.85, 0.85);
+      driver.position.set(-0.3, 0.62, 0);
+      driver.rotation.y = Math.PI / 2;
+      forkliftGroup.add(driver);
+
+      forkliftBeacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      forkliftBeacon.position.set(-0.2, 2.75, 0);
+      forkliftGroup.add(forkliftBeacon);
+
+      const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.1, 0.16), cageMat);
+      mastL.position.set(0.95, 1.65, -0.5);
+      const mastR = mastL.clone();
+      mastR.position.z = 0.5;
+      forkliftGroup.add(mastL, mastR);
+
+      forkliftForks = new THREE.Group();
+      const fork1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.2), cageMat);
+      fork1.position.set(1.7, 0.2, -0.35);
+      const fork2 = fork1.clone();
+      fork2.position.z = 0.35;
+      forkliftForks.add(fork1, fork2);
+
+      forkliftCargo = createCargoPallet(0x38bdf8);
+      forkliftCargo.position.set(1.75, 0.25, 0);
+      forkliftCargo.visible = false;
+      forkliftForks.add(forkliftCargo);
+      forkliftGroup.add(forkliftForks);
+
+      const fwGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.32, 14);
+      const fwMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+      [[-1.0, -0.75], [-1.0, 0.75], [0.55, -0.75], [0.55, 0.75]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(fwGeo, fwMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(wx, 0.38, wz);
+        forkliftGroup.add(w);
+      });
+
+      forkliftGroup.position.set(-14, 0, 41.8);
+      scene.add(forkliftGroup);
+
+      // 2. Standalone Active Cargo Pallet
+      activeCargoPallet = createCargoPallet(0x38bdf8);
+      activeCargoPallet.visible = false;
+      scene.add(activeCargoPallet);
+
+      // 3. Workers
+      workerBM1 = createWorkerMesh('push');
+      workerBM2 = createWorkerMesh('push');
+      workerChecker = createWorkerMesh('checker');
+      workerBM1.visible = false;
+      workerBM2.visible = false;
+      workerChecker.visible = false;
+      scene.add(workerBM1, workerBM2, workerChecker);
+
+      activeCargoPallet.userData.glowMesh.visible = false;
+      forkliftCargo.userData.glowMesh.visible = false;
+      buildProps();
+
+      return captureRig();
+    }
+
+    function buildDynamicEntities() {
+      manualRig = spawnActors();
+
+      // 4. Laser Scan Ring
+      scanRingMesh = new THREE.Mesh(
+        new THREE.RingGeometry(1.15, 1.45, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      scanRingMesh.rotation.x = -Math.PI / 2;
+      scanRingMesh.visible = false;
+      scene.add(scanRingMesh);
+
+      // 5. Target Slot Highlight
+      targetSlotHighlight = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.8, 3.8),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      targetSlotHighlight.rotation.x = -Math.PI / 2;
+      targetSlotHighlight.visible = false;
+      scene.add(targetSlotHighlight);
+
+      // 6. Path Guide Group
+      pathLineGroup = new THREE.Group();
+      scene.add(pathLineGroup);
+    }
+
+    /*************************************************************************
+     * 9. ROUTE GENERATOR & SIMULATION CONTROL
+     *************************************************************************/
+    function buildForkliftRoute(rec, gateIndex) {
+      const routeInfo = resolveRecordZone(rec);
+      const gate = GATES[gateIndex ?? routeInfo.gateIndex];
+      const zone = ZONES[routeInfo.zoneKey];
+      const isInbound = String(rec.jenis || '').toLowerCase() === 'inbound';
+
+      const p0 = new THREE.Vector3(gate.stagingX + 1.75, 0, gate.z);
+      const p1 = new THREE.Vector3(-10.5, 0, gate.z);
+      const p2 = new THREE.Vector3(-10.5, 0, zone.aisleZ);
+      const p3 = new THREE.Vector3(zone.x, 0, zone.aisleZ);
+      const p4 = new THREE.Vector3(zone.x, 0, zone.z + (zone.aisleZ < zone.z ? -2.2 : 2.2));
+
+      const inboundPoints = [p0, p1, p2, p3, p4];
+      return isInbound ? inboundPoints : [...inboundPoints].reverse();
+    }
+
+    function drawGuidePath(points, colorHex) {
+      while (pathLineGroup.children.length > 0) {
+        pathLineGroup.remove(pathLineGroup.children[0]);
+      }
+      const linePoints = points.map(p => new THREE.Vector3(p.x, 0.14, p.z));
+      const geo = new THREE.BufferGeometry().setFromPoints(linePoints);
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 });
+      pathLineGroup.add(new THREE.Line(geo, mat));
+
+      const dotGeo = new THREE.CircleGeometry(0.35, 12);
+      const dotMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 });
+      linePoints.forEach(pt => {
+        const dot = new THREE.Mesh(dotGeo, dotMat);
+        dot.rotation.x = -Math.PI / 2;
+        dot.position.set(pt.x, 0.16, pt.z);
+        pathLineGroup.add(dot);
+      });
+    }
+
+    function samplePolyline(points, t) {
+      let totalLen = 0;
+      const segLens = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        const l = points[i].distanceTo(points[i + 1]);
+        segLens.push(l);
+        totalLen += l;
+      }
+      let targetDist = Math.max(0, Math.min(1, t)) * totalLen;
+      for (let i = 0; i < segLens.length; i++) {
+        if (targetDist <= segLens[i] || i === segLens.length - 1) {
+          const localT = segLens[i] > 0 ? targetDist / segLens[i] : 0;
+          const pos = new THREE.Vector3().lerpVectors(points[i], points[i + 1], localT);
+          const dir = new THREE.Vector3().subVectors(points[i + 1], points[i]).normalize();
+          return { pos, dir };
+        }
+        targetDist -= segLens[i];
+      }
+      return { pos: points[0].clone(), dir: new THREE.Vector3(1, 0, 0) };
+    }
+
+    function selectRecord(id) {
+      const rec = armadaData.find(r => r.id === id);
+      if (!rec) return;
+
+      selectedRecord = rec;
+      currentStepIndex = 0;
+      stepProgress = 0;
+      isPlaying = true;
+
+      const isInbound = String(rec.jenis || '').toLowerCase() === 'inbound';
+      const glowColor = isInbound ? 0x38bdf8 : 0x10b981;
+      const routeInfo = resolveRecordZone(rec);
+      const zone = ZONES[routeInfo.zoneKey];
+
+      activeCargoPallet.userData.glowMesh.material.color.setHex(glowColor);
+      forkliftCargo.userData.glowMesh.material.color.setHex(glowColor);
+      scanRingMesh.material.color.setHex(glowColor);
+      targetSlotHighlight.material.color.setHex(glowColor);
+
+      const route = buildForkliftRoute(rec);
+      drawGuidePath(route, glowColor);
+
+      targetSlotHighlight.position.set(zone.x, 0.12, zone.z);
+      targetSlotHighlight.visible = true;
+
+      renderQueueList();
+      updateStepPlayerUI();
+      focusCameraForCurrentStep();
+    }
+
+    function jumpToStep(stepIdx) {
+      if (!selectedRecord) return;
+      currentStepIndex = stepIdx;
+      stepProgress = 0;
+      isPlaying = true;
+      updateStepPlayerUI();
+      focusCameraForCurrentStep();
+    }
+
+    function focusCameraForCurrentStep() {
+      if (!selectedRecord) return;
+      const routeInfo = resolveRecordZone(selectedRecord);
+      const gate = GATES[routeInfo.gateIndex];
+      const zone = ZONES[routeInfo.zoneKey];
+      const isInbound = String(selectedRecord.jenis || '').toLowerCase() === 'inbound';
+
+      isCameraLerping = true;
+      controls.autoRotate = false;
+      updateAutoRotateLabel();
+
+      if (isInbound) {
+        if (currentStepIndex === 0) {
+          desiredTarget.set(gate.stagingX - 5, 1.5, gate.z);
+          desiredCamPos.set(gate.stagingX - 9, 13, gate.z + 18);
+        } else if (currentStepIndex === 1) {
+          desiredTarget.set(gate.stagingX, 1.2, gate.z);
+          desiredCamPos.set(gate.stagingX - 7, 8.5, gate.z + 9.5);
+        } else {
+          desiredTarget.set(zone.x, 1.5, zone.z);
+          desiredCamPos.set(zone.x - 16, 18, zone.z + 18);
+        }
+      } else {
+        if (currentStepIndex === 0) {
+          desiredTarget.set(zone.x, 1.5, zone.z);
+          desiredCamPos.set(zone.x - 14, 15, zone.z + 16);
+        } else if (currentStepIndex === 1) {
+          desiredTarget.set(gate.stagingX, 1.2, gate.z);
+          desiredCamPos.set(gate.stagingX - 7, 8.5, gate.z + 9.5);
+        } else {
+          desiredTarget.set(gate.stagingX - 5, 1.5, gate.z);
+          desiredCamPos.set(gate.stagingX - 9, 13, gate.z + 18);
+        }
+      }
+    }
+
+    function resetCameraOverview() {
+      desiredCamPos.copy(OVERVIEW_CAM_POS);
+      desiredTarget.copy(OVERVIEW_TARGET);
+      isCameraLerping = true;
+    }
+
+    function closeSimulation() {
+      selectedRecord = null;
+      isPlaying = false;
+      activeCargoPallet.visible = false;
+      forkliftCargo.visible = false;
+      workerBM1.visible = false;
+      workerBM2.visible = false;
+      workerChecker.visible = false;
+      scanRingMesh.visible = false;
+      checkMark.visible = false;
+      cartons.forEach(c => { c.visible = false; });
+      trucks.forEach(tr => setDoors(tr, 0));
+      targetSlotHighlight.visible = false;
+      while (pathLineGroup.children.length > 0) {
+        pathLineGroup.remove(pathLineGroup.children[0]);
+      }
+      document.getElementById('step-player').classList.add('hidden');
+      renderQueueList();
+      resetCameraOverview();
+    }
+
+    /*************************************************************************
+     * 10. ANIMATION LOOP PER FRAME
+     *************************************************************************/
+    // ---------- Koreografi bongkar, cek, dan muat ----------
+    const X_STAGING = -17.5, X_TRUK = -27.75, X_PARKIR = -11.5, REACH = 1.75;
+    const FORK_LANTAI = -0.15, FORK_BAK = 0.9, FORK_ANGKAT = 1.08;
+    let simTime = 0, cartons = [], checkMark = null;
+
+    const fase = (t, a, b) => THREE.MathUtils.smoothstep(t, a, b);
+    const antara = (a, b, k) => a + (b - a) * k;
+
+    function buildProps() {
+      const kardus = new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.85 });
+      const lakban = new THREE.MeshStandardMaterial({ color: 0xe8d9b0, roughness: 0.6 });
+      cartons = [0, 1].map(() => {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.38, 0.44), kardus);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.39, 0.09), lakban);
+        c.add(strip);
+        c.castShadow = true;
+        c.visible = false;
+        scene.add(c);
+        return c;
+      });
+      checkMark = createLabelSprite('Sesuai ✓', 'rgba(5, 122, 85, 0.96)', '#ffffff', '#ffffff', 4, 1);
+      checkMark.visible = false;
+      scene.add(checkMark);
+    }
+
+    function setArms(w, shoulder, elbow) {
+      w.userData.arms.forEach(a => { a.shoulder.rotation.x = shoulder; a.elbow.rotation.x = elbow; });
+    }
+
+    // Jalan mengikuti titik-titik [x, z]; mengembalikan true bila masih bergerak
+    function walkPath(w, pts, k) {
+      const v = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
+      const s = samplePolyline(v, k);
+      w.position.copy(s.pos);
+      const moving = k > 0.001 && k < 0.999;
+      poseWalker(w, simTime, Math.atan2(s.dir.x, s.dir.z), moving && isPlaying);
+      return moving;
+    }
+
+    function setForklift(x, z, heading, forkY, carrying) {
+      forkliftGroup.position.set(x, 0, z);
+      forkliftGroup.rotation.y = heading;
+      forkliftForks.position.y = forkY;
+      forkliftCargo.visible = carrying;
+      activeCargoPallet.visible = !carrying;
+    }
+
+    function setDoors(truck, open) {
+      truck.userData.doors.forEach(d => { d.pivot.rotation.y = d.side * -4.25 * open; });
+    }
+
+    // Kardus kecil dipindah manual oleh tenaga BM
+    function moveCartons(gz, t, start, toTruck) {
+      [workerBM1, workerBM2].forEach((w, i) => {
+        const side = i ? 1 : -1;
+        const stage = [X_STAGING, gz + side * 2.3], via = [-24, gz + side * 2.2], dock = [-26.5, gz + side * 0.9];
+        const out = [stage, via, dock], back = [dock, via, stage];
+        const k1 = fase(t, start, start + 0.16), k2 = fase(t, start + 0.2, start + 0.36);
+        const carton = cartons[i];
+        w.visible = true;
+        carton.visible = true;
+        let carrying;
+        if (toTruck) {
+          if (k2 > 0) { walkPath(w, back, k2); carrying = false; }
+          else { walkPath(w, out, k1); carrying = true; }
+          if (k1 >= 1) carton.position.set(-27.4, 1.34, gz + side * 0.95);
+        } else {
+          if (k2 > 0) { walkPath(w, back, k2); carrying = k2 < 0.999; }
+          else { walkPath(w, out, k1); carrying = false; }
+          if (k2 <= 0) carton.position.set(-27.4, 1.34, gz + side * 0.95);
+          if (k2 >= 0.999) carton.position.set(stage[0] + side * 0.1, 0.29, stage[1] + side * 0.1);
+        }
+        if (carrying) {
+          carton.position.set(w.position.x + Math.sin(w.rotation.y) * 0.55, 1.16, w.position.z + Math.cos(w.rotation.y) * 0.55);
+          carton.rotation.y = w.rotation.y;
+          setArms(w, -0.75, -0.8);
+        } else {
+          setArms(w, 0, -0.15);
+        }
+      });
+    }
+
+    function restCartons(gz) {
+      cartons.forEach((c, i) => {
+        const side = i ? 1 : -1;
+        c.visible = true;
+        c.rotation.y = 0;
+        c.position.set(X_STAGING + side * 0.1, 0.29, gz + side * 2.4);
+      });
+    }
+
+    function sceneUnload(gz, truck, t) {
+      setDoors(truck, fase(t, 0, 0.1));
+      let x = -17, y = antara(FORK_LANTAI, FORK_BAK, fase(t, 0.05, 0.18));
+      x = antara(x, X_TRUK + REACH, fase(t, 0.14, 0.36));
+      y = antara(y, FORK_ANGKAT, fase(t, 0.37, 0.44));
+      x = antara(x, X_STAGING + REACH, fase(t, 0.45, 0.72));
+      y = antara(y, FORK_LANTAI, fase(t, 0.64, 0.8));
+      x = antara(x, X_PARKIR, fase(t, 0.84, 0.97));
+      const carrying = t >= 0.4 && t < 0.81;
+      setForklift(x, gz, Math.PI, y, carrying);
+      if (t < 0.4) activeCargoPallet.position.set(X_TRUK, 1.15, gz);
+      else activeCargoPallet.position.set(X_STAGING, 0.1, gz);
+      cartons.forEach(c => { c.visible = false; });
+      if (t > 0.46) moveCartons(gz, t, 0.46, false);
+    }
+
+    function sceneLoad(gz, truck, t) {
+      setDoors(truck, fase(t, 0, 0.1) * (1 - fase(t, 0.93, 1)));
+      let x = antara(X_PARKIR, X_STAGING + REACH, fase(t, 0.05, 0.18));
+      let y = antara(FORK_LANTAI, FORK_ANGKAT, fase(t, 0.2, 0.3));
+      x = antara(x, X_TRUK + REACH, fase(t, 0.31, 0.55));
+      y = antara(y, FORK_BAK, fase(t, 0.56, 0.62));
+      x = antara(x, -17, fase(t, 0.64, 0.8));
+      y = antara(y, FORK_LANTAI, fase(t, 0.78, 0.88));
+      const carrying = t >= 0.2 && t < 0.62;
+      setForklift(x, gz, Math.PI, y, carrying);
+      if (t < 0.2) activeCargoPallet.position.set(X_STAGING, 0.1, gz);
+      else activeCargoPallet.position.set(X_TRUK, 1.15, gz);
+      if (t < 0.58) {
+        restCartons(gz);
+        workerBM1.visible = workerBM2.visible = true;
+        [workerBM1, workerBM2].forEach((w, i) => {
+          const side = i ? 1 : -1;
+          w.position.set(X_STAGING + 0.8, 0, gz + side * 2.4);
+          poseWalker(w, simTime, -Math.PI / 2, false);
+          setArms(w, 0, -0.15);
+        });
+      } else {
+        moveCartons(gz, t, 0.58, true);
+      }
+      if (t > 0.93) {
+        const flash = Math.sin(simTime * 14) > 0 ? 0x4ade80 : 0xfef08a;
+        truck.userData.headlights.forEach(hl => hl.material.color.setHex(flash));
+      }
+    }
+
+    // Cargo sudah diletakkan di lantai dan forklift mundur dulu, baru checker mendekat
+    function sceneCheck(gz, t, forkliftLeaves) {
+      const x = forkliftLeaves ? antara(X_STAGING + REACH, X_PARKIR, fase(t, 0, 0.18)) : X_PARKIR;
+      setForklift(x, gz, Math.PI, FORK_LANTAI, false);
+      activeCargoPallet.position.set(X_STAGING, 0.1, gz);
+      restCartons(gz);
+
+      const A = [X_STAGING, gz + 1.6], B = [X_STAGING - 1.6, gz];
+      const w = workerChecker;
+      w.visible = true;
+      let moving;
+      if (t < 0.46) moving = walkPath(w, [[X_STAGING - 2.4, gz + 3.4], A], fase(t, 0.14, 0.3));
+      else moving = walkPath(w, [A, [X_STAGING - 1.5, gz + 1.5], B], fase(t, 0.48, 0.64));
+      if (!moving && t > 0.14) {
+        w.rotation.y = Math.atan2(X_STAGING - w.position.x, gz - w.position.z);
+      }
+
+      const menunjuk = (t > 0.31 && t < 0.4) || (t > 0.65 && t < 0.74);
+      setArms(w, -0.35, -1.15);
+      if (menunjuk) {
+        w.userData.arms[0].shoulder.rotation.x = -1.15 + Math.sin(simTime * 3) * 0.12;
+        w.userData.arms[0].elbow.rotation.x = -0.15;
+      } else if (t > 0.4 && !moving) {
+        w.userData.arms[1].elbow.rotation.x = -1.15 + Math.sin(simTime * 12) * 0.08;
+      }
+      checkMark.visible = t > 0.86;
+      checkMark.position.set(X_STAGING, 2.6, gz);
+    }
+
+    function sceneForkliftRoute(route, gz, t, isInbound) {
+      let pos, heading, y, carrying = true;
+      if (isInbound) {
+        // ambil palet di staging, mundur, baru belok menuju zona
+        const rest = route.slice(1);
+        if (t < 0.14) { pos = new THREE.Vector3(antara(X_PARKIR, X_STAGING + REACH, fase(t, 0, 0.14)), 0, gz); heading = Math.PI; y = FORK_LANTAI; carrying = false; }
+        else if (t < 0.36) { pos = new THREE.Vector3(antara(X_STAGING + REACH, rest[0].x, fase(t, 0.22, 0.36)), 0, gz); heading = Math.PI; y = antara(FORK_LANTAI, 0.25, fase(t, 0.14, 0.22)); }
+        else {
+          const s = samplePolyline(rest, fase(t, 0.4, 0.9));
+          pos = s.pos; heading = Math.atan2(-s.dir.z, s.dir.x); y = antara(0.25, 1.1, fase(t, 0.91, 1));
+        }
+        activeCargoPallet.position.set(X_STAGING, 0.1, gz);
+      } else {
+        const s = samplePolyline(route, fase(t, 0.1, 0.88));
+        pos = s.pos; heading = Math.atan2(-s.dir.z, s.dir.x);
+        y = antara(antara(1.1, 0.25, fase(t, 0, 0.1)), FORK_LANTAI, fase(t, 0.89, 0.98));
+        carrying = t < 0.99;
+        activeCargoPallet.position.set(X_STAGING, 0.1, gz);
+      }
+      // belok halus
+      let delta = heading - forkliftGroup.rotation.y;
+      delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+      setForklift(pos.x, pos.z, forkliftGroup.rotation.y + delta * 0.16, y, carrying);
+      if (isInbound) activeCargoPallet.visible = !carrying;
+      else activeCargoPallet.visible = false;
+      restCartons(gz);
+      if (!userDragging && selectedRecord) {
+        desiredTarget.set(pos.x, 1.4, pos.z);
+        desiredCamPos.set(pos.x - 13, 14, pos.z + 14);
+        isCameraLerping = true;
+      }
+    }
+
+    function updateSimulation(dt, elapsed) {
+      if (forkliftBeacon) {
+        forkliftBeacon.material.color.setHex(Math.sin(elapsed * 10) > 0 ? 0xfef08a : 0xf97316);
+      }
+      if (!selectedRecord) return;
+
+      const routeInfo = resolveRecordZone(selectedRecord);
+      const gate = GATES[routeInfo.gateIndex];
+      const route = buildForkliftRoute(selectedRecord);
+      const isInbound = String(selectedRecord.jenis || '').toLowerCase() === 'inbound';
+      const durasi = isInbound ? [15, 11, 11] : [11, 11, 15];
+
+      if (isPlaying) {
+        simTime += dt;
+        stepProgress += dt / durasi[currentStepIndex];
+        if (stepProgress >= 1) {
+          if (currentStepIndex < 2) {
+            currentStepIndex++;
+            stepProgress = 0;
+            updateStepPlayerUI();
+            focusCameraForCurrentStep();
+          } else {
+            stepProgress = 1;
+            isPlaying = false;
+            updatePlayPauseUI();
+          }
+        }
+      }
+
+      const t = Math.min(1, stepProgress);
+      const gz = gate.z;
+      const truck = trucks[routeInfo.gateIndex];
+      workerBM1.visible = workerBM2.visible = workerChecker.visible = false;
+      checkMark.visible = false;
+      trucks.forEach(tr => { if (tr !== truck) setDoors(tr, 0); });
+
+      if (currentStepIndex === 1) {
+        setDoors(truck, isInbound ? 1 : 0);
+        sceneCheck(gz, t, !isInbound);
+      } else if (isInbound && currentStepIndex === 0) {
+        sceneUnload(gz, truck, t);
+      } else if (!isInbound && currentStepIndex === 2) {
+        sceneLoad(gz, truck, t);
+      } else {
+        setDoors(truck, 0);
+        sceneForkliftRoute(route, gz, t, isInbound);
+      }
+    }
+
+    // ---------- MODE OTOMATIS: semua armada PROSES berjalan bersamaan ----------
+    let autoOn = true, manualRig = null;
+    const jobs = new Map();   // id armada -> aktivitas yang sedang tampil
+    const rigPool = [];
+    let antreanAuto = [], boardTimer = 0;
+
+    function captureRig() {
+      return { forkliftGroup, forkliftForks, forkliftBeacon, forkliftCargo, activeCargoPallet,
+               workerBM1, workerBM2, workerChecker, cartons, checkMark };
+    }
+    function useRig(r) {
+      ({ forkliftGroup, forkliftForks, forkliftBeacon, forkliftCargo, activeCargoPallet,
+         workerBM1, workerBM2, workerChecker, cartons, checkMark } = r);
+    }
+    function showRig(r, on) {
+      [r.forkliftGroup, r.activeCargoPallet, r.workerBM1, r.workerBM2, r.workerChecker, r.checkMark, ...r.cartons]
+        .forEach(o => { o.visible = on; });
+    }
+
+    function removeJob(id) {
+      const j = jobs.get(id);
+      showRig(j.rig, false);
+      rigPool.push(j.rig);
+      scene.remove(j.label, j.line);
+      setDoors(trucks[j.gateIndex], 0);
+      jobs.delete(id);
+    }
+
+    function addJob(rec) {
+      const used = [...jobs.values()].map(j => j.gateIndex);
+      const info = resolveRecordZone(rec);
+      // satu gate untuk satu aktivitas; bila gate asalnya terpakai, ambil gate kosong
+      const gateIndex = used.includes(info.gateIndex) ? GATES.findIndex((g, i) => !used.includes(i)) : info.gateIndex;
+      if (gateIndex < 0) return false;
+
+      let rig = rigPool.pop();
+      if (!rig) rig = spawnActors();
+      const isInbound = String(rec.jenis || '').toLowerCase() === 'inbound';
+      const zone = ZONES[info.zoneKey];
+      const route = buildForkliftRoute(rec, gateIndex);
+      const warna = isInbound ? 0x1d5fd0 : 0x0f8a5f;
+
+      const tujuan = `${rec.nopol || '-'} → ${isInbound ? zone.label : (rec.area || rec.supplier || rec.customer || '-')}`;
+      const label = createLabelSprite(tujuan.length > 24 ? tujuan.slice(0, 23) + '…' : tujuan,
+        isInbound ? 'rgba(29, 95, 208, 0.96)' : 'rgba(15, 138, 95, 0.96)', '#ffffff', '#ffffff', 10.5, 2.6);
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(route.map(p => new THREE.Vector3(p.x, 0.15, p.z))),
+        new THREE.LineBasicMaterial({ color: warna }));
+      scene.add(label, line);
+
+      // mulai pada tahap berbeda supaya gerakannya tidak serempak
+      const urut = jobs.size;
+      jobs.set(rec.id, { rec, rig, gateIndex, route, isInbound, label, line, zoneLabel: zone.label,
+                         step: urut % 3, t: (urut * 0.17) % 0.6 });
+      return true;
+    }
+
+    function syncJobs() {
+      const proses = armadaData.filter(r => r.status === 'PROSES')
+        .sort((a, b) => new Date(a.jamDatang || 0) - new Date(b.jamDatang || 0));
+      const ids = new Set(proses.map(r => r.id));
+      [...jobs.keys()].forEach(id => { if (!ids.has(id)) removeJob(id); });
+      proses.forEach(r => { if (jobs.has(r.id)) jobs.get(r.id).rec = r; });
+      antreanAuto = antreanAuto.filter(id => ids.has(id) && !jobs.has(id));
+      proses.forEach(r => { if (!jobs.has(r.id) && !antreanAuto.includes(r.id)) antreanAuto.push(r.id); });
+      while (antreanAuto.length && jobs.size < GATES.length) {
+        const id = antreanAuto.shift();
+        addJob(proses.find(r => r.id === id));
+      }
+    }
+
+    function runJob(j, dt, elapsed) {
+      useRig(j.rig);
+      const durasi = j.isInbound ? [15, 11, 11] : [11, 11, 15];
+      j.t += dt / durasi[j.step];
+      if (j.t >= 1) { j.t = 0; j.step = (j.step + 1) % 3; if (j.step === 0) j.selesaiSiklus = true; }
+
+      const gz = GATES[j.gateIndex].z, truck = trucks[j.gateIndex];
+      forkliftBeacon.material.color.setHex(Math.sin(elapsed * 10) > 0 ? 0xfef08a : 0xf97316);
+      forkliftGroup.visible = true;
+      workerBM1.visible = workerBM2.visible = workerChecker.visible = checkMark.visible = false;
+      cartons.forEach(c => { c.visible = false; });
+
+      if (j.step === 1) { setDoors(truck, j.isInbound ? 1 : 0); sceneCheck(gz, j.t, !j.isInbound); }
+      else if (j.isInbound && j.step === 0) sceneUnload(gz, truck, j.t);
+      else if (!j.isInbound && j.step === 2) sceneLoad(gz, truck, j.t);
+      else { setDoors(truck, 0); sceneForkliftRoute(j.route, gz, j.t, j.isInbound); }
+
+      j.label.position.set(forkliftGroup.position.x, 5.4, forkliftGroup.position.z);
+    }
+
+    function namaTahap(j) {
+      return (j.isInbound ? ['Bongkar dari truk', 'Diperiksa checker', 'Put away ke zona']
+                          : ['Ambil dari zona', 'Diperiksa checker', 'Muat ke truk'])[j.step];
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('auto-board');
+      const tampil = autoOn && !selectedRecord;
+      board.classList.toggle('hidden', !tampil);
+      if (!tampil) return;
+      const kotak = [...jobs.values()].sort((a, b) => a.gateIndex - b.gateIndex).map(j => {
+        const tahap = [0, 1, 2].map(n => `<u><s style="width:${n < j.step ? 100 : n > j.step ? 0 : Math.round(j.t * 100)}%"></s></u>`).join('');
+        return `<button type="button" class="tiket ${j.isInbound ? 'masuk' : 'keluar'}" data-id="${esc(j.rec.id)}">
+          <span class="gate">Gate<b>${j.gateIndex + 1}</b></span>
+          <span class="isi">
+            <span class="plat">${esc(j.rec.nopol || '-')}</span>
+            <strong>${j.isInbound ? '↓ Masuk ke ' : '↑ Keluar dari '}${esc(j.zoneLabel)}</strong>
+            <span class="cust">${esc(j.rec.customer || '-')}</span>
+          </span>
+          <span class="kaki">${namaTahap(j)}<i>${tahap}</i></span></button>`;
+      }).join('');
+      const sisa = antreanAuto.length ? `<div class="tiket info">${antreanAuto.length} cargo lagi menunggu giliran tampil</div>` : '';
+      board.innerHTML = (kotak || '<div class="tiket info">Belum ada cargo berstatus Proses.</div>') + sisa;
+    }
+
+    function tickAuto(dt, elapsed) {
+      const manual = !!selectedRecord;
+      if (manual || !autoOn) {
+        jobs.forEach((j, id) => removeJob(id));
+        antreanAuto = [];
+        useRig(manualRig);
+        forkliftGroup.visible = true;
+        if (!manual) trucks.forEach(tr => setDoors(tr, 0));
+      } else {
+        showRig(manualRig, false);
+        syncJobs();
+        jobs.forEach(j => runJob(j, dt, elapsed));
+        simTime += dt;
+        // lebih dari 6 proses: yang sudah satu putaran memberi giliran
+        if (antreanAuto.length) {
+          const done = [...jobs.entries()].find(([, j]) => j.selesaiSiklus);
+          if (done) removeJob(done[0]);
+        }
+        useRig(manualRig);
+      }
+      boardTimer += dt;
+      if (boardTimer > 0.4) { boardTimer = 0; renderBoard(); }
+    }
+
+    function setupAuto() {
+      const btn = document.getElementById('btn-auto');
+      btn.addEventListener('click', () => {
+        autoOn = !autoOn;
+        if (autoOn && selectedRecord) closeSimulation();
+        btn.querySelector('span').textContent = `Otomatis: ${autoOn ? 'ON' : 'OFF'}`;
+      });
+      document.getElementById('auto-board').addEventListener('click', e => {
+        const card = e.target.closest('[data-id]');
+        if (card) selectRecord(armadaData.find(r => String(r.id) === card.dataset.id).id);
+      });
+      toggleDrawer(false);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const elapsed = clock.getElapsedTime();
+
+      tickAuto(dt, elapsed);
+      updateSimulation(dt, elapsed);
+
+      if (isCameraLerping && !userDragging) {
+        camera.position.lerp(desiredCamPos, 0.055);
+        controls.target.lerp(desiredTarget, 0.065);
+        if (camera.position.distanceTo(desiredCamPos) < 0.15 && controls.target.distanceTo(desiredTarget) < 0.15) {
+          isCameraLerping = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /*************************************************************************
+     * 11. UI RENDERING & EVENT HANDLERS
+     *************************************************************************/
+    function renderQueueList() {
+      const listEl = document.getElementById('queue-list');
+      listEl.innerHTML = '';
+
+      const q = searchQuery.trim().toLowerCase();
+      const rows = armadaData
+        .filter(r => r.status === activeStatusTab)
+        .filter(r => !q || [r.nopol, r.customer, r.supplier, r.area, r.checker, r.jenisAktivitas].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => new Date(a.jamDatang || 0) - new Date(b.jamDatang || 0));
+
+      if (!rows.length) {
+        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">Tidak ada armada berstatus <strong>${activeStatusTab}</strong>.</div>`;
+        return;
+      }
+
+      rows.forEach(r => {
+        const isSelected = selectedRecord && selectedRecord.id === r.id;
+        const isInbound = String(r.jenis || '').toLowerCase() === 'inbound';
+        const routeInfo = resolveRecordZone(r);
+        const zoneLabel = ZONES[routeInfo.zoneKey].label;
+        const startIso = (r.status === 'PROSES' && r.jamMulaiProses) ? r.jamMulaiProses : r.jamDatang;
+        const fkTxt = (r.jenisForklift && r.jenisForklift.length) ? r.jenisForklift.join(', ') : '';
+        const kontTxt = r.jenisKontainer ? `${r.jumlahKontainer || 1}×${r.jenisKontainer}` : `${r.jumlahKontainer || 1} Kont`;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `w-full text-left p-2.5 rounded-[3px] border transition-all cursor-pointer ${
+          isSelected
+            ? 'bg-[#e3ecf7] border-blue-500'
+            : 'bg-[#ffffff]/95 border-[#d5dddc] hover:border-slate-400 hover:bg-[#f1f4f3]'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-extrabold text-amber-800 truncate">${esc(r.nopol || r.customer || '-')}</span>
+            <span class="px-2 py-0.5 rounded-[3px] text-[10px] font-bold shrink-0 ${
+              isInbound ? 'bg-blue-100/80 text-blue-800 border border-blue-300/70' : 'bg-emerald-100/80 text-emerald-800 border border-emerald-300/70'
+            }">${esc(r.jenis || '-')}</span>
+          </div>
+          <div class="text-[11px] text-slate-800 font-semibold truncate">${esc(r.customer || '-')}</div>
+          <div class="flex items-center justify-between mt-1 text-[10px] text-slate-500">
+            <span class="text-blue-800 font-bold truncate max-w-[160px]">${esc(zoneLabel)}${routeInfo.autoAssigned ? ' (Auto)' : ''}</span>
+            <span class="live-dur font-bold text-slate-700 tabular-nums" data-start="${esc(startIso || '')}">${durationSince(startIso)}</span>
+          </div>
+          <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-[#e2e8e7] text-[10px] text-slate-600">
+            <span class="truncate max-w-[140px]">Checker: ${esc(r.checker || '-')}</span>
+            <span>${r.jumlahKoli !== '' && r.jumlahKoli != null ? r.jumlahKoli + ' Koli' : '-'}, ${esc(kontTxt)}</span>
+          </div>
+          ${fkTxt ? `<div class="mt-1 text-[10px] text-amber-800 font-medium truncate">Forklift: ${esc(fkTxt)}</div>` : ''}
+        `;
+        card.addEventListener('click', () => selectRecord(r.id));
+        listEl.appendChild(card);
+      });
+    }
+
+    function updateStepPlayerUI() {
+      if (!selectedRecord) return;
+      const player = document.getElementById('step-player');
+      player.classList.remove('hidden');
+
+      const isInbound = String(selectedRecord.jenis || '').toLowerCase() === 'inbound';
+      const routeInfo = resolveRecordZone(selectedRecord);
+      const gateName = GATES[routeInfo.gateIndex].name;
+      const zoneLabel = ZONES[routeInfo.zoneKey].label;
+      const steps = buildStepsForRecord(selectedRecord);
+
+      const badge = document.getElementById('player-type-badge');
+      badge.textContent = selectedRecord.jenis || '-';
+      badge.className = `px-2 py-0.5 rounded-[3px] text-[10px] font-extrabold border ${
+        isInbound ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      }`;
+
+      document.getElementById('player-nopol').textContent = selectedRecord.nopol || '-';
+      document.getElementById('player-customer').textContent = selectedRecord.customer || '-';
+      document.getElementById('player-aktivitas').textContent = selectedRecord.jenisAktivitas || '-';
+      document.getElementById('player-auto-badge').classList.toggle('hidden', !routeInfo.autoAssigned);
+      document.getElementById('player-meta-route').textContent = isInbound
+        ? `${gateName} → ${zoneLabel}`
+        : `${zoneLabel} → ${gateName}`;
+      document.getElementById('player-meta-checker').textContent = `Checker: ${selectedRecord.checker || '-'}`;
+      const koliStr = (selectedRecord.jumlahKoli !== '' && selectedRecord.jumlahKoli != null) ? `${selectedRecord.jumlahKoli} Koli` : '- Koli';
+      document.getElementById('player-meta-cargo').textContent = `${koliStr}, ${selectedRecord.jumlahKontainer || 1} Kont`;
+
+      const pillsContainer = document.getElementById('step-pills-container');
+      pillsContainer.innerHTML = '';
+      steps.forEach((step, idx) => {
+        const isActive = idx === currentStepIndex;
+        const isDone = idx < currentStepIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-2.5 py-2 rounded-[3px] text-left border transition-all cursor-pointer ${
+          isActive
+            ? (isInbound ? 'bg-[#e3ecf7] border-blue-500 text-blue-900' : 'bg-[#e0f0e8] border-emerald-600 text-emerald-900')
+            : isDone
+              ? 'bg-[#f1f4f3] border-[#c3cecc] text-slate-700'
+              : 'bg-[#ffffff] border-[#d5dddc] text-slate-600 hover:border-slate-400'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold truncate">${esc(step.title)}</span>
+            ${isActive ? `<span class="w-2 h-2 rounded-full ${isInbound ? 'bg-blue-700' : 'bg-emerald-700'} shrink-0"></span>` : ''}
+          </div>
+        `;
+        btn.addEventListener('click', () => jumpToStep(idx));
+        pillsContainer.appendChild(btn);
+      });
+
+      document.getElementById('player-caption').textContent = steps[currentStepIndex].desc;
+      updatePlayPauseUI();
+    }
+
+    function updatePlayPauseUI() {
+      document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+      document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+      document.getElementById('play-pause-text').textContent = isPlaying ? 'Pause' : 'Lanjut';
+    }
+
+    function updateAutoRotateLabel() {
+      document.getElementById('autorotate-label').textContent = `Auto-Rotate: ${controls.autoRotate ? 'ON' : 'OFF'}`;
+    }
+
+    function toggleDrawer(forceState) {
+      const drawer = document.getElementById('queue-drawer');
+      const isHidden = drawer.classList.contains('-translate-x-[120%]');
+      const shouldShow = forceState !== undefined ? forceState : isHidden;
+      if (shouldShow) {
+        drawer.classList.remove('-translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      } else {
+        drawer.classList.add('-translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function setActiveStatusTab(status) {
+      activeStatusTab = status;
+      document.querySelectorAll('.status-tab').forEach(btn => {
+        const active = btn.dataset.status === status;
+        btn.className = active
+          ? (status === 'PROSES'
+              ? 'status-tab flex-1 py-1.5 rounded-[3px] text-[11px] font-bold bg-[#fdf0c4] text-amber-900 border border-amber-400/70 cursor-pointer'
+              : 'status-tab flex-1 py-1.5 rounded-[3px] text-[11px] font-bold bg-[#dfe6f4] text-indigo-900 border border-indigo-300 cursor-pointer')
+          : 'status-tab flex-1 py-1.5 rounded-[3px] text-[11px] font-bold bg-[#eef1f0] text-slate-600 border border-[#d5dddc] hover:text-slate-900 cursor-pointer';
+      });
+      renderQueueList();
+    }
+
+    function setupUIEvents() {
+      document.getElementById('btn-drawer-toggle').addEventListener('click', () => toggleDrawer());
+      document.getElementById('btn-close-drawer').addEventListener('click', () => toggleDrawer(false));
+      document.getElementById('btn-kpi-proses').addEventListener('click', () => {
+        setActiveStatusTab('PROSES');
+        toggleDrawer(true);
+      });
+      document.getElementById('btn-kpi-waiting').addEventListener('click', () => {
+        setActiveStatusTab('WAITING');
+        toggleDrawer(true);
+      });
+
+      document.getElementById('btn-refresh-data').addEventListener('click', () => fetchDockqData());
+      document.getElementById('btn-reset-cam').addEventListener('click', () => resetCameraOverview());
+
+      document.getElementById('btn-autorotate').addEventListener('click', () => {
+        controls.autoRotate = !controls.autoRotate;
+        if (controls.autoRotate) isCameraLerping = false;
+        updateAutoRotateLabel();
+      });
+
+      document.getElementById('scope-today').addEventListener('click', () => {
+        kpiScope = 'TODAY';
+        document.getElementById('scope-today').className = 'px-2.5 py-1 rounded-[3px] font-semibold bg-[#ffffff] text-blue-800 cursor-pointer transition';
+        document.getElementById('scope-all').className = 'px-2.5 py-1 rounded-[3px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition';
+        updateKPIs();
+      });
+
+      document.getElementById('scope-all').addEventListener('click', () => {
+        kpiScope = 'ALL';
+        document.getElementById('scope-all').className = 'px-2.5 py-1 rounded-[3px] font-semibold bg-[#ffffff] text-blue-800 cursor-pointer transition';
+        document.getElementById('scope-today').className = 'px-2.5 py-1 rounded-[3px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition';
+        updateKPIs();
+      });
+
+      document.querySelectorAll('.status-tab').forEach(btn => {
+        btn.addEventListener('click', () => setActiveStatusTab(btn.dataset.status));
+      });
+
+      document.getElementById('queue-search').addEventListener('input', e => {
+        searchQuery = e.target.value;
+        renderQueueList();
+      });
+
+      document.getElementById('btn-play-pause').addEventListener('click', () => {
+        if (!selectedRecord) return;
+        if (!isPlaying && currentStepIndex === 2 && stepProgress >= 1) {
+          currentStepIndex = 0;
+          stepProgress = 0;
+          focusCameraForCurrentStep();
+        }
+        isPlaying = !isPlaying;
+        updateStepPlayerUI();
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        if (!selectedRecord) return;
+        currentStepIndex = 0;
+        stepProgress = 0;
+        isPlaying = true;
+        updateStepPlayerUI();
+        focusCameraForCurrentStep();
+      });
+
+      document.getElementById('btn-close-player').addEventListener('click', closeSimulation);
+
+      // Live Clock & Duration Ticker
+      setInterval(() => {
+        const clk = document.getElementById('live-clock');
+        if (clk) clk.textContent = new Date().toTimeString().slice(0, 8);
+        document.querySelectorAll('.live-dur').forEach(el => {
+          const st = el.dataset.start;
+          if (st) el.textContent = durationSince(st);
+        });
+      }, 1000);
+    }
+
+    window.onload = async function () {
+      // tunggu font agar label 3D memakai Nunito (maks. 1,5 detik)
+      try {
+        await Promise.race([
+          document.fonts.load('700 46px "Nunito"'),
+          new Promise(done => setTimeout(done, 1500))
+        ]);
+      } catch (e) {}
+      try {
+        initThree();
+        setupUIEvents();
+        setupAuto();
+        animate();
+        fetchDockqData();
+      } catch (err) {
+        console.error('Initialization Error:', err);
+        setSyncBadge('error', 'ERROR INISIALISASI 3D');
+      }
+    };
+  </script>
+  <script>
+    // Garis porsi tiap KPI terhadap total data
+    (function () {
+      const total = document.getElementById('kpi-total');
+      const draw = () => document.querySelectorAll('[data-bar]').forEach(bar => {
+        const n = Number(document.getElementById('kpi-' + bar.dataset.bar).textContent) || 0;
+        bar.style.width = Math.min(100, n / (Number(total.textContent) || 1) * 100) + '%';
+      });
+      document.querySelectorAll('.angka').forEach(el => new MutationObserver(draw).observe(el, { childList: true }));
+      draw();
+    })();
+  </script>
 </body>
 </html>
