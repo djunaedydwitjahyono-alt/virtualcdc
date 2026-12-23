@@ -5,6 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DOCKQ — CDC OSO 3D Warehouse</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1e3a8a">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Nunito -->
@@ -114,6 +117,26 @@
     #auto-board u { display: block; width: 24px; height: 8px; background: #ccd8d7; text-decoration: none; }
     #auto-board s { display: block; height: 100%; background: var(--arah); text-decoration: none; }
     #auto-board .tiket.info { display: block; padding: 12px 14px; font-size: 13px; font-weight: 700; }
+  </style>
+<style>
+    /* Tampilan HP */
+    @media (max-width: 640px) {
+      header p { display: none; }
+      header h1 { font-size: 15px !important; }
+      header img { max-height: 30px; width: auto; }
+      .papan { grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 8px; }
+      .kpi { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 10px; text-align: center; }
+      .kpi .ikon, .kpi .ket br { display: none; }
+      .kpi .angka { font-size: 22px; }
+      .kpi .ket { font-size: 11px; line-height: 1.2; }
+      #canvas-container ~ div.absolute.top-3.left-3 { right: 8px; left: 8px; top: 8px; flex-wrap: nowrap; overflow-x: auto; }
+      #canvas-container ~ div.absolute.top-3.left-3 > * { flex: 0 0 auto; font-size: 11px; }
+      #auto-board { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+      #auto-board .tiket { flex: 0 0 210px; grid-template-columns: 48px 1fr; font-size: 12px; }
+      #auto-board .gate b { font-size: 28px; }
+      #queue-drawer { max-width: 88vw; }
+      #step-player { left: 6px !important; right: 6px !important; bottom: 6px !important; width: auto !important; max-height: 60%; overflow-y: auto; }
+    }
   </style>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden select-none bg-[#eef1f0] text-slate-800">
