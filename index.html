@@ -138,6 +138,20 @@
       #step-player { left: 6px !important; right: 6px !important; bottom: 6px !important; width: auto !important; max-height: 60%; overflow-y: auto; }
     }
   </style>
+  <style>
+  @media (max-width: 640px) {
+      #step-player { transform: none !important; translate: none !important; margin: 0 !important; max-width: none !important; max-height: 48% !important; padding: 10px !important; border-radius: 16px !important; font-size: 12px; z-index: 30; }
+      #step-pills-container { gap: 4px; margin: 6px 0; }
+      #step-pills-container button { padding: 6px 4px; font-size: 11px; line-height: 1.2; white-space: normal; }
+      #step-pills-container button * { white-space: normal; overflow: visible; }
+      #canvas-container ~ div.absolute.top-3.left-3 { scrollbar-width: none; }
+      #canvas-container ~ div.absolute.top-3.left-3::-webkit-scrollbar { display: none; }
+    }
+    @media (max-width: 640px) {
+      body:has(#step-player:not(.hidden)) .papan,
+      body:has(#step-player:not(.hidden)) #queue-drawer { display: none !important; }
+    }
+  </style>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden select-none bg-[#eef1f0] text-slate-800">
 
