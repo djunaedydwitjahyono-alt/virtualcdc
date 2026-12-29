@@ -196,7 +196,7 @@
       <div class="kpi" style="--w:#006766;--m:#dcefed"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg></span><span id="kpi-total" class="angka">0</span><span class="ket">Total data</span><span class="bar"><i data-bar="total"></i></span></div>
       <div class="kpi" style="--w:#1d5fd0;--m:#e1ecfd"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5l5 5 5-5M4 20h16"/></svg></span><span id="kpi-inbound" class="angka">0</span><span class="ket">Inbound</span><span class="bar"><i data-bar="inbound"></i></span></div>
       <div class="kpi" style="--w:#0f8a5f;--m:#ddf3e9"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5l5-5 5 5M4 20h16"/></svg></span><span id="kpi-outbound" class="angka">0</span><span class="ket">Outbound</span><span class="bar"><i data-bar="outbound"></i></span></div>
-      <button id="btn-kpi-waiting" type="button" class="kpi cursor-pointer" style="--w:#6a48c9;--m:#ebe5fb"><span class="ikon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="kpi-waiting" class="angka">0</span><span class="ket">Menunggu</span><span class="bar"><i data-bar="waiting"></i></span></button>
+      <button id="btn-kpi-waiting" type="button" class="kpi kpi-tunggu cursor-pointer" style="--w:#6a48c9;--m:#ebe5fb"><span class="ikon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="kpi-waiting" class="angka">0</span><span class="ket">Menunggu</span><span class="bar"><i data-bar="waiting"></i></span></button>
       <button id="btn-kpi-proses" type="button" class="kpi proses cursor-pointer" style="--w:#b86e00;--m:#fff0cc"><span class="ikon"><svg viewBox="0 0 24 24"><path d="M3 16V9h6l3 7M17 4v14h4M7 9V5h3l2 4"/><circle cx="6" cy="18" r="2"/><circle cx="13" cy="18" r="2"/></svg></span><span id="kpi-proses" class="angka">0</span><span class="ket">Diproses, klik untuk lihat</span><span class="bar"><i data-bar="proses"></i></span></button>
       <div class="kpi" style="--w:#2f7d32;--m:#e3f3df"><span class="ikon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span><span id="kpi-selesai" class="angka">0</span><span class="ket">Selesai</span><span class="bar"><i data-bar="selesai"></i></span></div>
     </div>
@@ -2295,6 +2295,11 @@
       body.tv #tv-exit { bottom: 4px; }
     }
   </style>
+  <style>
+    body.tv #tv-antre, body.tv button.kpi.kpi-tunggu { display: none !important; }
+    body.tv .papan { grid-template-columns: repeat(5, 1fr); }
+    body.tv #auto-board { bottom: 36px !important; }
+  </style>
   <script>
     // MODE DISPLAY untuk monitor ruangan
     (function () {
@@ -2387,34 +2392,6 @@
         controls.target.lerp(target, k);
       }
       requestAnimationFrame(gerakKamera);
-
-      // belum ada status Proses: tampilkan satu antrean sebagai SIMULASI supaya layar tetap bergerak
-      const syncAsli = syncJobs, boardAsli = renderBoard;
-      let urutSim = 0;
-      syncJobs = function () {
-        if (!aktif || armadaData.some(r => r.status === 'PROSES')) {
-          jobs.forEach((j, id) => { if (j.simulasi && j.rec.status !== 'PROSES') removeJob(id); });
-          jobs.forEach(j => { if (j.rec.status === 'PROSES') j.simulasi = false; });
-          return syncAsli();
-        }
-        const tunggu = armadaData.filter(r => r.status === 'WAITING');
-        jobs.forEach((j, id) => {
-          if (!j.simulasi || (j.selesaiSiklus && !sorot) || !tunggu.some(r => r.id === id)) removeJob(id);
-        });
-        if (!jobs.size && tunggu.length) {
-          const r = tunggu[urutSim++ % tunggu.length];
-          addJob(r);
-          if (jobs.has(r.id)) jobs.get(r.id).simulasi = true;
-        }
-      };
-      renderBoard = function () {
-        boardAsli();
-        jobs.forEach(j => {
-          if (!j.simulasi) return;
-          const el = [...document.querySelectorAll('#auto-board [data-id]')].find(e => e.dataset.id === String(j.rec.id));
-          if (el) el.querySelector('strong').textContent = 'Simulasi, belum Proses';
-        });
-      };
 
       function isiAntrean() {
         if (!aktif) return;
@@ -2539,6 +2516,15 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) jagaLayar(); });
       window.addEventListener('resize', () => setTimeout(paskanKamera, 100));
       setInterval(isiAntrean, 3000);
+
+      // TV tanpa F11: klik / tombol OK remote untuk layar penuh
+      function layarPenuh(e) {
+        if (!aktif || document.fullscreenElement || e.target.id === 'tv-exit') return;
+        if (e.type === 'keydown' && e.key !== 'Enter') return;
+        try { document.documentElement.requestFullscreen().catch(() => {}); } catch (err) {}
+      }
+      document.addEventListener('click', layarPenuh);
+      document.addEventListener('keydown', layarPenuh);
 
       // langsung Mode Display saat link dibuka (pakai ?display=0 di GitHub untuk tampilan biasa)
       window.addEventListener('load', () => setTimeout(() => {
