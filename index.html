@@ -2540,16 +2540,15 @@
       window.addEventListener('resize', () => setTimeout(paskanKamera, 100));
       setInterval(isiAntrean, 3000);
 
-      // buka otomatis: tambahkan &display=1 di URL, atau terakhir kali masih di mode display
+      // langsung Mode Display saat link dibuka (pakai ?display=0 di GitHub untuk tampilan biasa)
       window.addEventListener('load', () => setTimeout(() => {
-        if (!scene) return;
-        let simpan = false;
-        try { simpan = localStorage.getItem(KUNCI) === '1'; } catch (e) {}
-        if (simpan) setMode(true);
-        else if (new URLSearchParams(location.search).get('display') === '1') setMode(true);
-        else if (window.google && google.script && google.script.url)
-          google.script.url.getLocation(l => { if (l.parameter.display === '1') setMode(true); });
+        if (scene && new URLSearchParams(location.search).get('display') !== '0') setMode(true);
       }, 2500));
+
+      // muat ulang halaman tiap 1 jam (hanya di luar Apps Script) agar versi terbaru ikut terambil
+      setInterval(() => {
+        if (aktif && !isGasEnvironment() && navigator.onLine && !document.fullscreenElement) location.reload();
+      }, 60 * 60 * 1000);
     })();
   </script>
 </body>
