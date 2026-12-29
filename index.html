@@ -2268,6 +2268,33 @@
     #tv-gate span.masuk { background: #1d5fd0; color: #fff; } #tv-gate span.keluar { background: #0f7a52; color: #fff; }
     body.tv #tv-exit { top: auto; bottom: 8px; right: 8px; padding: 4px 10px; font-size: 11px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
   </style>
+  <style>
+    body.tv #tv-exit { opacity: 1; cursor: pointer; }
+    body.tv #tv-antre { flex-wrap: wrap; white-space: normal; right: 84px; row-gap: 5px; }
+    #tv-antre span { white-space: nowrap; }
+    @media (max-width: 640px) {
+      body.tv header > div:first-child { padding: 6px 10px; gap: 4px; }
+      body.tv header img { height: 24px; }
+      body.tv h1 { font-size: 14px !important; }
+      body.tv header p { display: none !important; }
+      body.tv #tv-tanggal { font-size: 10px; }
+      body.tv #tv-tanggal br { display: none; }
+      body.tv .papan { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 5px 6px; }
+      body.tv .kpi { flex-direction: column; align-items: center; gap: 0; padding: 4px 0; border-radius: 8px !important; }
+      body.tv .kpi .angka { font-size: 16px; }
+      body.tv .kpi .ket, body.tv .kpi.proses .ket::after { font-size: 8px; white-space: nowrap; }
+      body.tv .kpi.proses .ket { font-size: 0; }
+      body.tv #tv-gate { display: none; }
+      body.tv #canvas-container { height: 46%; }
+      body.tv #tv-sorot:not(:empty) { top: 6px; left: 6px; right: 6px; font-size: 11px; padding: 5px 9px; }
+      body.tv #auto-board { top: 46%; bottom: 92px; left: 6px; right: 6px; max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 6px; padding-top: 6px; overflow-y: auto; }
+      body.tv #auto-board.hidden { display: none; }
+      body.tv #auto-board .tiket { grid-template-columns: 36px 1fr; pointer-events: auto; }
+      body.tv #auto-board .tiket.info { grid-column: 1 / -1; padding: 6px 10px; font-size: 11px; }
+      body.tv #tv-antre { left: 6px; right: 6px; bottom: 34px; max-height: 52px; font-size: 10px; gap: 4px; }
+      body.tv #tv-exit { bottom: 4px; }
+    }
+  </style>
   <script>
     // MODE DISPLAY untuk monitor ruangan
     (function () {
@@ -2305,7 +2332,7 @@
         if (!camera) return;
         if (!aktif) { camera.clearViewOffset(); return; }
         const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
-        camera.setViewOffset(w, h, 0, h * 0.08, w, h);
+        if (window.innerWidth > 640) camera.setViewOffset(w, h, 0, h * 0.08, w, h); else camera.clearViewOffset();
         const sudut = [];
         [-34, 38].forEach(x => [0, 4].forEach(y => [-34, 54].forEach(z => sudut.push(new THREE.Vector3(x, y, z)))));
         const uji = camera.clone();
@@ -2318,7 +2345,7 @@
             uji.updateMatrixWorld();
             if (sudut.every(s => { const p = s.clone().project(uji); return Math.abs(p.x) < 1 && Math.abs(p.y) < 0.98; })) break;
           }
-          return Math.min(jarak, 112);
+          return Math.min(jarak, 112 * Math.max(1, 1.5 / uji.aspect));
         });
         controls.maxDistance = 320;
         isiHeader();
@@ -2345,7 +2372,8 @@
         if (sorot) {
           const a = 0.7 * Math.sin(waktu * 0.12) + 0.35;
           target.set(sorot.label.position.x, 1.5, sorot.label.position.z);
-          posisi.set(target.x + Math.cos(a) * 20, 13, target.z + Math.sin(a) * 20);
+          const jauh = Math.max(1, 1.8 / camera.aspect);
+          posisi.set(target.x + Math.cos(a) * 20 * jauh, 13 * jauh, target.z + Math.sin(a) * 20 * jauh);
           const isi = `Gate ${sorot.gateIndex + 1} • ${sorot.rec.nopol || '-'} • ${namaTahap(sorot)}${sorot.simulasi ? ' (simulasi)' : ''}`;
           if (teks.textContent !== isi) teks.textContent = isi;
         } else {
@@ -2392,9 +2420,16 @@
         if (!aktif) return;
         const w = armadaData.filter(r => r.status === 'WAITING')
           .sort((a, b) => new Date(a.jamDatang || 0) - new Date(b.jamDatang || 0));
-        antre.innerHTML = 'Menunggu:' + (w.slice(0, 5).map(r =>
+        const hp = window.innerWidth <= 640, maks = hp ? 52 : 100;
+        const isi = n => 'Menunggu:' + (w.slice(0, n).map(r =>
           `<span>${esc(r.nopol || '-')} ${String(r.jenis).toLowerCase() === 'inbound' ? '↓' : '↑'} ${esc(r.customer || '')}</span>`).join('') || ' tidak ada antrean')
-          + (w.length > 5 ? ` +${w.length - 5} lagi` : '');
+          + (w.length > n ? ` +${w.length - n} lagi` : '');
+        // tampilkan semua; dikurangi hanya kalau lebih dari batas tinggi
+        let n = w.length;
+        antre.style.maxHeight = 'none';
+        antre.innerHTML = isi(n);
+        while (n > 1 && antre.offsetHeight > maks) antre.innerHTML = isi(--n);
+        $('auto-board').style.bottom = (antre.offsetHeight + (hp ? 40 : 18)) + 'px';
       }
 
       // header: tanggal dan status 6 gate
@@ -2468,6 +2503,7 @@
         aktif = on;
         document.body.classList.toggle('tv', on);
         try { localStorage.setItem(KUNCI, on ? '1' : '0'); } catch (e) {}
+        if (!on) $('auto-board').style.bottom = '';
         if (on) {
           if (selectedRecord) closeSimulation();
           if (!autoOn) $('btn-auto').click();
