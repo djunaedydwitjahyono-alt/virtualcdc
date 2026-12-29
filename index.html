@@ -152,6 +152,8 @@
       body:has(#step-player:not(.hidden)) #queue-drawer { display: none !important; }
     }
   </style>
+  <meta name="color-scheme" content="only light">
+  <style>:root { color-scheme: only light; }</style>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden select-none bg-[#eef1f0] text-slate-800">
 
@@ -2525,6 +2527,19 @@
       }
       document.addEventListener('click', layarPenuh);
       document.addEventListener('keydown', layarPenuh);
+
+      // layar TV sering terbaca kecil (mis. 960px): kecilkan header, kartu, dan tombol secara proporsional
+      function skalaTV() {
+        const k = aktif && window.innerWidth > 640 ? Math.min(1, Math.max(0.55, window.innerWidth / 1600)) : 1;
+        const z = k === 1 ? '' : String(k);
+        let berubah = false;
+        [document.querySelector('header'), $('auto-board'), $('tv-sorot'), $('tv-exit')].forEach(el => {
+          if (el && el.style.zoom !== z) { el.style.zoom = z; berubah = true; }
+        });
+        if (berubah) window.dispatchEvent(new Event('resize'));
+      }
+      setInterval(skalaTV, 1000);
+      window.addEventListener('resize', skalaTV);
 
       // langsung Mode Display saat link dibuka (pakai ?display=0 di GitHub untuk tampilan biasa)
       window.addEventListener('load', () => setTimeout(() => {
