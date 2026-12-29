@@ -690,6 +690,10 @@
       canvas.height = 128;
       const ctx = canvas.getContext('2d');
 
+      ctx.font = '800 56px "Plus Jakarta Sans", Arial, sans-serif';
+      canvas.width = Math.ceil(ctx.measureText(text).width) + 90;
+      scaleX = scaleY * canvas.width / canvas.height;
+
       const r = 34;
       bgColor = bgColor.replace(/15, 23, 42|30, 41, 59/, '9, 56, 54');
       ctx.fillStyle = bgColor;
@@ -711,17 +715,18 @@
       ctx.stroke();
 
       ctx.fillStyle = textColor;
-      ctx.font = '700 46px "Plus Jakarta Sans", Arial, sans-serif';
+      ctx.font = '800 56px "Plus Jakarta Sans", Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 36);
 
       const texture = new THREE.CanvasTexture(canvas);
-      texture.minFilter = THREE.LinearFilter;
+      texture.anisotropy = 8; // tulisan tetap halus saat diperkecil (mipmap)
       const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
       const sprite = new THREE.Sprite(mat);
       sprite.scale.set(scaleX, scaleY, 1);
       sprite.renderOrder = 10;
+      sprite.userData.teks = text;
       return sprite;
     }
 
@@ -871,6 +876,7 @@
         mesh.receiveShadow = true;
         scene.add(mesh);
         const lbl = createLabelSprite(title, 'rgba(15, 23, 42, 0.9)', textColor, 'rgba(148,163,184,0.6)', Math.min(11, w * 0.65), 1.6);
+        lbl.visible = false; // hanya gate & area yang berlabel
         lbl.position.set(x, h + 1.6, z);
         scene.add(lbl);
       };
@@ -887,6 +893,7 @@
         { x: 29.0, text: 'LAYER 3 (26–36)' }
       ].forEach(lh => {
         const sp = createLabelSprite(lh.text, 'rgba(30, 41, 59, 0.92)', '#fbbf24', '#f59e0b', 8.5, 1.5);
+        sp.visible = false; // hanya gate & area yang berlabel
         sp.position.set(lh.x, 3.2, -43.0);
         scene.add(sp);
       });
@@ -918,6 +925,7 @@
       scaleMesh.position.set(-19.2, 0.14, 24.8);
       scene.add(scaleMesh);
       const scaleLbl = createLabelSprite('TIMBANGAN', 'rgba(15, 23, 42, 0.9)', '#38bdf8', '#38bdf8', 5.4, 1.3);
+      scaleLbl.visible = false; // hanya gate & area yang berlabel
       scaleLbl.position.set(-19.2, 2.2, 24.8);
       scene.add(scaleLbl);
 
@@ -930,6 +938,7 @@
       fkParkPad.position.set(-19.2, 0.04, 41.8);
       scene.add(fkParkPad);
       const fkParkLbl = createLabelSprite('PARKIR FORKLIFT', 'rgba(15, 23, 42, 0.9)', '#fbbf24', '#f59e0b', 6.5, 1.35);
+      fkParkLbl.visible = false; // hanya gate & area yang berlabel
       fkParkLbl.position.set(-19.2, 3.6, 41.8);
       scene.add(fkParkLbl);
 
@@ -957,6 +966,7 @@
       };
       Object.entries(rowZMap).forEach(([letter, rz]) => {
         const rl = createLabelSprite(letter, 'rgba(15, 23, 42, 0.9)', '#38bdf8', '#38bdf8', 2.4, 1.6);
+        rl.visible = false; // hanya gate & area yang berlabel
         rl.position.set(39.0, 2.4, rz);
         scene.add(rl);
       });
@@ -1022,15 +1032,19 @@
             }
           }
         }
+      });
 
-        // Floating Zone Label
-        const isLight = (z.color === 0xe6e0d4 || z.color === 0xdec04a || z.color === 0xe5b38a);
-        const labelBg = '#' + z.color.toString(16).padStart(6, '0');
-        const labelTextColor = isLight ? '#1e293b' : '#f8f5ee';
-        const spriteW = Math.min(13.5, Math.max(6.2, z.label.length * 0.52));
-        const zoneSprite = createLabelSprite(z.label, labelBg, labelTextColor, 'rgba(30,41,59,0.65)', spriteW, 1.55);
-        zoneSprite.position.set(z.x, 3.6, z.z);
-        scene.add(zoneSprite);
+      // satu label per area, di tengah semua jalur milik area itu
+      const kelompok = {};
+      Object.values(ZONES).forEach(z => (kelompok[z.label] = kelompok[z.label] || []).push(z));
+      const singkat = { 'BALIKPAPAN KALIMANTAN TIMUR': 'BALIKPAPAN', 'BANJARMASIN KALIMANTAN SELATAN': 'BANJARMASIN', 'NONGROUP / PROJECT': 'NONGROUP' };
+      Object.entries(kelompok).forEach(([nama, daftar]) => {
+        const z = daftar[0];
+        const terang = z.color === 0xe6e0d4 || z.color === 0xdec04a || z.color === 0xe5b38a;
+        const sp = createLabelSprite(singkat[nama] || nama, '#' + z.color.toString(16).padStart(6, '0'),
+          terang ? '#1e293b' : '#ffffff', 'rgba(30,41,59,0.65)', 9, 1.55);
+        sp.position.set(daftar.reduce((t, d) => t + d.x, 0) / daftar.length, 3.6, daftar.reduce((t, d) => t + d.z, 0) / daftar.length);
+        scene.add(sp);
       });
     }
 
@@ -2324,7 +2338,7 @@
       $('auto-board').after(antre);
 
       // KAMERA OTOMATIS: putar pelan, lalu berkala menyorot satu kegiatan bongkar/muat
-      const LAMA_PUTAR = 120, LAMA_SOROT = 45; // detik
+      const LAMA_PUTAR = 60, LAMA_SOROT = 45; // detik
       let sudutPutar = 0, waktu = LAMA_PUTAR - 20, sorot = null, giliran = 0, lalu = performance.now();
       let tabelJarak = [];
       const pusat = new THREE.Vector3(3, 0, 8);
@@ -2558,6 +2572,25 @@
         mulai = 0;
       }
       requestAnimationFrame(ukur);
+
+      // saat zoom out, label diperbesar agar terbaca; nama area yang dobel cukup tampil sekali
+      setInterval(() => {
+        if (!scene || !camera) return;
+        const tinggiLayar = renderer.domElement.clientHeight;
+        const faktor = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const sudah = new Set(), posisi = new THREE.Vector3();
+        scene.traverse(o => {
+          if (!o.isSprite || !o.userData.teks) return;
+          if (!o.userData.asli) { o.userData.asli = o.scale.clone(); o.userData.tampil = o.visible; }
+          if (!aktif) { o.scale.copy(o.userData.asli); o.visible = o.userData.tampil; return; }
+          const px = o.userData.asli.y * tinggiLayar / (o.getWorldPosition(posisi).distanceTo(camera.position) * faktor);
+          o.scale.copy(o.userData.asli).multiplyScalar(Math.min(2.2, Math.max(1, 26 / px)));
+          if (o.parent === scene) {
+            o.visible = o.userData.tampil && !sudah.has(o.userData.teks);
+            sudah.add(o.userData.teks);
+          }
+        });
+      }, 150);
 
       // langsung Mode Display saat link dibuka (pakai ?display=0 di GitHub untuk tampilan biasa)
       window.addEventListener('load', () => setTimeout(() => {
