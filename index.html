@@ -2541,6 +2541,25 @@
       setInterval(skalaTV, 1000);
       window.addEventListener('resize', skalaTV);
 
+      // perangkat lemah (TV): turunkan beban grafis bertahap selama animasi masih patah-patah
+      const TINGKAT = [1, 0.75, 0.6]; // ketajaman gambar 3D
+      let tingkat = -1, bingkai = 0, mulai = 0;
+      function ukur(now) {
+        requestAnimationFrame(ukur);
+        if (!aktif || document.hidden || !renderer) { mulai = 0; return; }
+        if (!mulai) { mulai = now; bingkai = 0; return; }
+        bingkai++;
+        if (now - mulai < 5000) return;
+        const fps = bingkai * 1000 / (now - mulai);
+        mulai = 0;
+        if (fps >= 28 || tingkat >= TINGKAT.length - 1) return;
+        tingkat++;
+        scene.traverse(o => { if (o.isDirectionalLight) o.castShadow = false; }); // bayangan paling berat
+        renderer.setPixelRatio(TINGKAT[tingkat]);
+        window.dispatchEvent(new Event('resize'));
+      }
+      requestAnimationFrame(ukur);
+
       // langsung Mode Display saat link dibuka (pakai ?display=0 di GitHub untuk tampilan biasa)
       window.addEventListener('load', () => setTimeout(() => {
         if (scene && new URLSearchParams(location.search).get('display') !== '0') setMode(true);
